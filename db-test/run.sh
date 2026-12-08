@@ -21,7 +21,11 @@ PSQL=(psql -h "$DATA" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q -
 # optional: production-like objects that exist before any migration (see run-drift.sh)
 [ -n "${DB_TEST_PRESEED:-}" ] && "${PSQL[@]}" -f "$DB_TEST_PRESEED"
 fail=0
+# Supabase records each migration by its numeric prefix; two files with one version break `db push` and preview branches.
+dups=$(ls "$ROOT"/supabase/migrations/*.sql | xargs -n1 basename | sed 's/_.*//' | sort | uniq -d)
+if [ -n "$dups" ]; then echo "MIGRATION FAIL: duplicate version(s): $dups"; fail=1; fi
 for f in "$ROOT"/supabase/migrations/*.sql; do
+  [ "$fail" = 0 ] || break
   if ! out=$("${PSQL[@]}" -f "$f" 2>&1); then
     echo "MIGRATION FAIL: $(basename "$f")"; echo "$out" | head -5; fail=1; break
   fi
