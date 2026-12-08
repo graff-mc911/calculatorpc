@@ -34,7 +34,7 @@ Production оновлюється лише злиттям у `main`. Злитт�
 ### Крок 1. Тестовий Supabase-проєкт (потрібен власник)
 1. Створити окремий проєкт Supabase (безкоштовний план).
 2. `supabase link --project-ref <test-ref>` → `supabase db push` — застосує всі міграції.
-3. Задеплоїти функції: `supabase functions deploy ai-router recognize-receipt delete-account billing-portal create-checkout-session stripe-webhook subscription-status cancel-subscription owner-stats`.
+3. Задеплоїти функції: `supabase functions deploy ai-router recognize-receipt delete-account billing-portal create-checkout-session subscription-status cancel-subscription owner-stats` і окремо `supabase functions deploy stripe-webhook --no-verify-jwt`. Вебхук у Stripe: `https://<ref>.supabase.co/functions/v1/stripe-webhook`, події перелічені в API.md.
 4. Секрети з розділу вище (Stripe — **тестові** ключі `sk_test_`).
 5. Auth: підтвердження email, Redirect URLs (Preview-домен), за бажання Google/Apple, MFA TOTP.
 6. Запустити на тестовій базі `db-test/tests/070_two_user_isolation.sql` логіку вручну або перевірити двома тестовими акаунтами, що чужі дані не видно.

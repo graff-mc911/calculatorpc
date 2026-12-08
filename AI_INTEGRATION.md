@@ -27,6 +27,10 @@
 | `src/features/ai/aiClient.ts` | клієнт: `askAi()`, зменшення фото, тексти помилок |
 | `supabase/migrations/20261208100000_ai_usage.sql` | таблиця `ai_usage` + RLS + `ai_usage_counters()` |
 
+## Розпізнавання чеків (`recognize-receipt`)
+Той самий провайдер, ліміти та облік `ai_usage`, але окремий обробник `_shared/receipt/handler.ts`: приймає лише base64-фото (без URL), повертає нормалізований чек із попередженнями.
+На клієнті паралельно працює OCR tesseract.js (файли самохостяться в `/vendor/tesseract`); результат AI зливається з OCR не довше 8 с — якщо OCR не встиг, використовується відповідь AI. Тести: `verify-receipts` (49), `verify-receipt-normalize` (25), e2e `receipt-flow`.
+
 ## Режими
 `calculator`, `photo`, `materials`, `estimate`, `price`, `receipt`, `document`, `consult`, `translate`, `finance`.
 Якщо режим не передано, модель визначає його сама (поле `mode` у відповіді).
@@ -57,6 +61,6 @@ supabase functions deploy ai-router
 ```
 
 ## Тести
-- `scripts/verify-ai.mts` — 39 перевірок: валідація схеми, анти-галюцинації, ліміти, ціни, PII, роутер з фейковим провайдером (400/402/429/502/504, запис usage), OpenAI-провайдер з фейковим fetch (strict schema, таймаут, без ехо тіла помилки).
+- `scripts/verify-ai.mts` — 42 перевірки: валідація схеми, анти-галюцинації, ліміти, ціни, PII, роутер з фейковим провайдером (400/402/429/502/504, запис usage), OpenAI-провайдер з фейковим fetch (strict schema, таймаут, без ехо тіла помилки).
 - `db-test/tests/010_ai_usage.sql` — RLS: користувач бачить лише своє, клієнт не може писати, лічильники тільки для service_role.
 - Реальний виклик OpenAI не виконувався (немає ключа).
