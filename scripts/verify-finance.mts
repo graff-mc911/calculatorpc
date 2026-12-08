@@ -78,5 +78,12 @@ ok(out.cents === 60500 + 10000 && out.count === 2, 'outstanding = gross − paym
 const nodate = buildLedger({ expenseDocuments: [{ id: 'z', vendor_name: 'X', total_amount: 5 }] });
 ok(nodate.notes.some((n) => n.type === 'no_date'), 'entries without a date reported');
 
+// same document number + seller is the same purchase even days apart (indexed by number, not only by date)
+const byNumber = buildLedger({
+  expenseDocuments: [{ id: 'd1', document_date: '2026-01-01', total_amount: 10, vendor_name: 'OBI', document_number: 'A-123' }],
+  invoices: [{ id: 'v1', source: 'uploaded', invoice_date: '2026-01-09', uploaded_amount: 10, client_name: 'OBI', document_number: 'a123' }],
+});
+ok(byNumber.entries.length === 1 && byNumber.notes.some((n) => n.type === 'merged'), 'same number + seller merged across 8 days');
+
 if (failed) { console.error(`\n${failed} failed, ${passed} passed`); process.exit(1); }
 console.log(`\nAll finance checks passed (${passed})`);

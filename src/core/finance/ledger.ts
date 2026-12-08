@@ -15,7 +15,7 @@
  *  - Rows in the trash (deleted_at) are ignored.
  */
 import { toCents, type Cents } from '../money';
-import { compareReceipts } from '../receipts/dedupe';
+import { compareReceipts, normalizeReceiptNumber } from '../receipts/dedupe';
 
 type Row = Record<string, unknown>;
 
@@ -161,14 +161,26 @@ export function buildLedger(src: LedgerSources): { entries: LedgerEntry[]; notes
     });
   }
 
-  // cross-source de-duplication: keep the first (documents before receipts before object expenses)
-  // Only equal amounts can match, so candidates are indexed by amount: O(n) instead of O(n²)
-  // (same order as a full scan, so results are identical).
+  // cross-source de-duplication: keep the first (documents before receipts before object expenses).
+  // A kept item can only matter for a new one if the amount is equal AND (same date → "likely" or
+  // a same-day note, or same receipt number → "exact"). Candidates are indexed by those keys and
+  // visited in insertion order, so results are identical to a full scan at ~O(n).
   const kept: Exp[] = [];
-  const byCents = new Map<Cents, Exp[]>();
+  const order = new Map<Exp, number>();
+  const index = new Map<string, Exp[]>();
+  const keysOf = (e: Exp) => {
+    const keys: string[] = [];
+    if (e.date) keys.push(`${e.cents}|d|${e.date}`);
+    const n = normalizeReceiptNumber(e.receiptNumber);
+    if (n.length >= 3) keys.push(`${e.cents}|n|${n}`);
+    return keys;
+  };
   for (const e of exps) {
     let merged = false;
-    for (const k of byCents.get(e.cents) ?? []) {
+    const seen = new Set<Exp>();
+    for (const key of keysOf(e)) for (const k of index.get(key) ?? []) seen.add(k);
+    const candidates = [...seen].sort((a, b) => order.get(a)! - order.get(b)!);
+    for (const k of candidates) {
       if (k.source === e.source) continue;
       const cmp = compareReceipts(
         { merchant: k.merchant, date: k.date, total: k.cents / 100, receiptNumber: k.receiptNumber },
@@ -185,10 +197,13 @@ export function buildLedger(src: LedgerSources): { entries: LedgerEntry[]; notes
       }
     }
     if (!merged) {
+      order.set(e, kept.length);
       kept.push(e);
-      const bucket = byCents.get(e.cents);
-      if (bucket) bucket.push(e);
-      else byCents.set(e.cents, [e]);
+      for (const key of keysOf(e)) {
+        const bucket = index.get(key);
+        if (bucket) bucket.push(e);
+        else index.set(key, [e]);
+      }
     }
   }
   for (const { merchant: _m, receiptNumber: _r, ...e } of kept) entries.push(e);
