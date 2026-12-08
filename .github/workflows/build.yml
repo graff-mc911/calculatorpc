@@ -30,6 +30,10 @@ jobs:
           ls /usr/lib/postgresql/*/bin/initdb >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql)
           bash db-test/run.sh
       - name: Production build
+        # UI tests intercept this host with a mock; no real backend is contacted.
+        env:
+          VITE_SUPABASE_URL: https://dnqudrucyypmfuskyfjw.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-mock-anon-key
         run: npm run build
       - name: Install Chromium for UI tests
         run: npx playwright install --with-deps chromium
