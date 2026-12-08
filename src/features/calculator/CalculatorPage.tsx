@@ -15,6 +15,8 @@ import {
   Share2,
   Sparkles,
   X,
+  PenLine,
+  Download,
 } from 'lucide-react';
 import { calculate } from '../../core/calc/engine';
 import { FIELD_DEFS, WORK_LIST, WORKS } from '../../core/calc/works';
@@ -28,11 +30,14 @@ import { addWorkItem, listProjects, type Project } from '../../lib/projectsApi';
 import { unitToStorage } from '../../lib/calcTemplates';
 import { supabase } from '../../lib/supabase';
 import { useToastContext } from '../../contexts/ToastContext';
+import PhotoAnnotator from '../photos/PhotoAnnotator';
+import { roomPlanSvg } from '../../core/drawing/roomPlan';
+import { dataUrlToBlob, StorageNotReadyError, uploadProjectFile } from '../../lib/projectFiles';
 
 const POPULAR: WorkType[] = ['screed', 'tiling', 'painting', 'plaster', 'drywall', 'flooring', 'concrete', 'masonry'];
 const MAX_PHOTOS = 4;
 
-type Photo = { name: string; dataUrl: string };
+type Photo = { name: string; dataUrl: string; annotated?: string };
 type Estimate = { key: FieldKey; value: number; unit: string };
 
 /** Parse "4,20" / "4.2" → 4.2; empty → undefined. */
@@ -77,6 +82,7 @@ export default function CalculatorPage() {
   const [busy, setBusy] = useState<'' | 'ai' | 'pdf' | 'save'>('');
   const [error, setError] = useState('');
   const [projectId, setProjectId] = useState('');
+  const [annotating, setAnnotating] = useState<number | null>(null);
   const dimsRef = useRef<HTMLDivElement>(null);
   const describeRef = useRef<HTMLTextAreaElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -107,6 +113,19 @@ export default function CalculatorPage() {
     }
     return p;
   }, [prices]);
+
+  const schemaSvg = useMemo(() => {
+    if (!result || !spec) return null;
+    try {
+      if (spec.surface === 'floor' && values.length && values.width)
+        return roomPlanSvg({ length: values.length, width: values.width, height: values.height, title: spec.label });
+      if (spec.surface === 'wall' && values.length && values.height)
+        return roomPlanSvg({ length: values.length, width: values.height, title: `${spec.label}: стіна ${values.length} × ${values.height} м` });
+    } catch {
+      return null;
+    }
+    return null;
+  }, [result, spec, values]);
 
   const runLocal = (wt: WorkType, v: Values) => {
     const bad = Object.entries(v).filter(([, n]) => Number.isNaN(n));
@@ -269,8 +288,23 @@ export default function CalculatorPage() {
           unit_price: m.unitPriceCents / 100,
         });
       }
+      let filesNote = '';
+      try {
+        for (const p of photos) {
+          const orig = await uploadProjectFile({ blob: dataUrlToBlob(p.dataUrl), projectId, category: 'photo', originalName: p.name });
+          if (p.annotated) {
+            await uploadProjectFile({ blob: dataUrlToBlob(p.annotated), projectId, category: 'photo_annotated', originalName: `розмітка-${p.name}`, derivedFrom: orig.id });
+          }
+        }
+        if (schemaSvg) {
+          await uploadProjectFile({ blob: new Blob([schemaSvg], { type: 'image/svg+xml' }), projectId, category: 'drawing', originalName: `схема-${result.workType}.svg` });
+        }
+      } catch (e) {
+        filesNote = e instanceof StorageNotReadyError ? ' (фото не збережено: сховище ще не налаштовано)' : ' (фото не вдалося зберегти)';
+      }
       await qc.invalidateQueries({ queryKey: ['projects'] });
-      showSuccess('Збережено в об’єкт');
+      if (filesNote) showError(`Розрахунок збережено${filesNote}`);
+      else showSuccess('Збережено в об’єкт');
     } catch {
       showError('Не вдалося зберегти');
     } finally {
@@ -328,7 +362,10 @@ export default function CalculatorPage() {
         <div className="flex gap-2 overflow-x-auto">
           {photos.map((p, i) => (
             <div key={i} className="relative shrink-0">
-              <img src={p.dataUrl} alt={p.name} className="w-24 h-24 object-cover rounded-xl" />
+              <img src={p.annotated || p.dataUrl} alt={p.name} className="w-24 h-24 object-cover rounded-xl" />
+              <button type="button" onClick={() => setAnnotating(i)} className="absolute bottom-1 left-1 right-1 min-h-[28px] rounded-lg text-[11px] font-semibold border-0 inline-flex items-center justify-center gap-1" style={{ background: 'rgba(0,0,0,.65)', color: '#fff' }}>
+                <PenLine size={12} /> {p.annotated ? 'Змінити' : 'Розмітка'}
+              </button>
               <button type="button" aria-label="Прибрати фото" onClick={() => setPhotos((l) => l.filter((_, j) => j !== i))}
                 className="absolute top-1 right-1 w-7 h-7 rounded-full flex items-center justify-center border-0" style={{ background: 'rgba(0,0,0,.6)', color: '#fff' }}>
                 <X size={14} />
@@ -336,6 +373,17 @@ export default function CalculatorPage() {
             </div>
           ))}
         </div>
+      ) : null}
+
+      {annotating !== null && photos[annotating] ? (
+        <PhotoAnnotator
+          src={photos[annotating].dataUrl}
+          onClose={() => setAnnotating(null)}
+          onSave={(png) => {
+            setPhotos((l) => l.map((p, j) => (j === annotating ? { ...p, annotated: png } : p)));
+            setAnnotating(null);
+          }}
+        />
       ) : null}
 
       <label className="block">
@@ -440,6 +488,19 @@ export default function CalculatorPage() {
             <Stat label="Тривалість" value={`~${fmt(result.durationDays)} дн.`} />
             <Stat label="Запас" value={`${result.wastePercent}%`} />
           </div>
+
+          {schemaSvg ? (
+            <div className="m-hero">
+              <div className="flex items-center justify-between mb-2">
+                <b className="text-[14px]" style={{ color: 'var(--m-text)' }}>Схема</b>
+                <button type="button" className="text-[13px] inline-flex items-center gap-1 border-0 bg-transparent cursor-pointer" style={{ color: 'var(--m-accent)' }}
+                  onClick={() => { const url = URL.createObjectURL(new Blob([schemaSvg], { type: 'image/svg+xml' })); const a = document.createElement('a'); a.href = url; a.download = `skhema-${result.workType}.svg`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000); }}>
+                  <Download size={14} /> SVG
+                </button>
+              </div>
+              <img alt="Схема приміщення" className="w-full rounded-lg" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(schemaSvg)}`} />
+            </div>
+          ) : null}
 
           {result.materials.length ? (
             <div className="m-group">

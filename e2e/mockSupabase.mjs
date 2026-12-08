@@ -77,6 +77,12 @@ export async function installSupabaseMock(page, opts = {}) {
       if (name === 'recover' || name === 'resend') return route.fulfill({ json: {} });
       return route.fulfill({ json: session });
     }
+    if (url.pathname.startsWith('/storage/v1/')) {
+      calls?.push(`${route.request().method()} ${url.pathname.split('/').slice(0, 6).join('/')}`);
+      if (opts.storageMissing) return route.fulfill({ status: 404, json: { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' } });
+      if (url.pathname.includes('/object/sign/')) return route.fulfill({ json: { signedURL: '/object/sign/x?token=t' } });
+      return route.fulfill({ json: { Key: url.pathname, Id: 'obj' } });
+    }
     const fn = url.pathname.match(/^\/functions\/v1\/([a-z-]+)/);
     if (fn) {
       calls?.push(`${route.request().method()} /functions/v1/${fn[1]}`);
