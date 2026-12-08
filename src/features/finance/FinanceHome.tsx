@@ -7,6 +7,7 @@ import {
   Banknote,
   ChevronLeft,
   ChevronRight,
+  Download,
   FileText,
   Receipt,
   ScanLine,
@@ -14,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useMoneySummary } from './useMoneySummary';
+import { saveFile } from '../../lib/saveFile';
 import { formatCents } from '../../core/money';
 import { incomeTaxReserve, monthlySeries, periodOf, summarize } from '../../core/finance/ledger';
 import { EXPENSE_CATEGORY_LABELS_UK, type ExpenseCategory } from '../../lib/expenseCategories';
@@ -50,6 +52,19 @@ export default function FinanceHome() {
   const maxCat = Math.max(1, ...sum.byCategory.map((c) => c.cents));
   const merged = notes.filter((n) => n.type === 'merged');
   const possible = notes.filter((n) => n.type === 'possible_duplicate');
+
+  const [exporting, setExporting] = useState<string | null>(null);
+  const exportReport = async (format: 'pdf' | 'xlsx' | 'csv') => {
+    setExporting(format);
+    try {
+      const { financeReportPdf, financeReportXlsx, financeReportCsv } = await import('../../lib/financeExport');
+      const input = { entries, period, periodLabel: label, summary: sum, catLabel };
+      const file = format === 'pdf' ? await financeReportPdf(input) : format === 'xlsx' ? financeReportXlsx(input) : financeReportCsv(input);
+      saveFile(file.blob, file.fileName);
+    } finally {
+      setExporting(null);
+    }
+  };
 
   const label =
     kind === 'year' ? `${year} рік` : kind === 'quarter' ? `${index + 1} квартал ${year}` : `${MONTH_FULL[index]} ${year}`;
@@ -204,6 +219,23 @@ export default function FinanceHome() {
         <div className="flex gap-4 mt-2 text-[11px] cpc-muted">
           <span className="inline-flex items-center gap-1"><i className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--m-success)' }} /> Дохід</span>
           <span className="inline-flex items-center gap-1"><i className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--m-danger)' }} /> Витрати</span>
+        </div>
+      </div>
+
+      <div className="cpc-card" aria-label="Звіт за період">
+        <b className="text-[15px]" style={{ color: 'var(--m-text)' }}>Звіт за період: {label}</b>
+        <div className="grid grid-cols-3 gap-2 mt-2">
+          {(['pdf', 'xlsx', 'csv'] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              className="m-btn !min-h-[44px] !text-[14px]"
+              disabled={!!exporting || isLoading}
+              onClick={() => void exportReport(f)}
+            >
+              <Download size={16} /> {f === 'pdf' ? 'PDF' : f === 'xlsx' ? 'Excel' : 'CSV'}
+            </button>
+          ))}
         </div>
       </div>
 

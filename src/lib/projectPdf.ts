@@ -158,21 +158,21 @@ export async function generateProjectEstimatePdf(options: {
   }
 
   const textX = logoOk ? left + 26 : left;
-  // Product brand (CPC) — always shown; contractor profile is secondary.
+  // Product brand (MAISTRO) — always shown; contractor profile is secondary.
   doc.setTextColor(255, 255, 255);
   doc.setFont(font, 'bold');
   doc.setFontSize(13);
-  doc.text('CPC', textX, 12);
+  doc.text('MAISTRO', textX, 12);
   doc.setFontSize(9);
-  doc.text('Construction Project Calculator', textX, 17);
+  doc.text('Smart Work', textX, 17);
   doc.setFont(font, 'normal');
   doc.setFontSize(8);
-  doc.text('calculatorpc.com', textX, 21.5);
   const contractorName = (company.company_name || '').trim();
   const companyLines = [
     contractorName &&
     contractorName !== 'Construction Project Calculator' &&
-    contractorName !== 'CPC'
+    contractorName !== 'CPC' &&
+    contractorName !== 'MAISTRO'
       ? contractorName
       : '',
     company.company_address,

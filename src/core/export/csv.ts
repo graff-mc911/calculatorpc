@@ -49,3 +49,23 @@ export function safeFileName(name: string, fallback = 'file'): string {
     .slice(0, 120);
   return cleaned || fallback;
 }
+
+const TRANSLIT: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'h', ґ: 'g', д: 'd', е: 'e', є: 'ie', ж: 'zh', з: 'z', и: 'y', і: 'i', ї: 'i', й: 'i',
+  к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts',
+  ч: 'ch', ш: 'sh', щ: 'shch', ь: '', ю: 'iu', я: 'ia', ы: 'y', э: 'e', ё: 'e', ъ: '',
+};
+
+/** ASCII-only file name for downloads (some browsers drop non-ASCII download names). */
+export function asciiFileName(name: string, fallback = 'file'): string {
+  const out = name
+    .toLowerCase()
+    .replace(/[а-яіїєґёыэъ]/g, (ch) => TRANSLIT[ch] ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[-.]+|[-.]+$/g, '')
+    .slice(0, 80);
+  return out || fallback;
+}
