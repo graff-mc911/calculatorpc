@@ -2,10 +2,10 @@ type Tone = 'draft' | 'active' | 'wait' | 'paid' | 'overdue' | 'muted';
 
 const TONE_STYLE: Record<Tone, { bg: string; fg: string }> = {
   draft: { bg: 'var(--cpc-line)', fg: 'var(--cpc-muted)' },
-  active: { bg: 'rgba(70, 110, 180, 0.28)', fg: '#9ec0f0' },
+  active: { bg: 'var(--cpc-badge-active-bg)', fg: 'var(--cpc-badge-active-fg)' },
   wait: { bg: 'var(--cpc-badge-wait-bg)', fg: 'var(--cpc-badge-wait-fg)' },
   paid: { bg: 'var(--cpc-badge-paid-bg)', fg: 'var(--cpc-badge-paid-fg)' },
-  overdue: { bg: 'rgba(180, 60, 60, 0.28)', fg: '#f0a0a0' },
+  overdue: { bg: 'var(--cpc-badge-overdue-bg)', fg: 'var(--cpc-badge-overdue-fg)' },
   muted: { bg: 'var(--cpc-line)', fg: 'var(--cpc-muted)' },
 };
 

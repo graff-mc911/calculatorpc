@@ -1,62 +1,14 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-  Building2,
-  Calculator,
-  FileText,
-  Globe,
-  Home,
-  LogOut,
-  Settings,
-  Users,
-  type LucideIcon,
-} from 'lucide-react';
+import { Globe, LogOut, User } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { supabase } from '../lib/supabase';
 import { languages } from '../lib/languages';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QuickActionsBar } from './QuickActionsBar';
 import { useQuickActionsContext } from './QuickActionsContext';
-
-type Tab = {
-  id: string;
-  path: string;
-  match: (pathname: string) => boolean;
-  label: string;
-  Icon: LucideIcon;
-};
-
-const TABS: Tab[] = [
-  { id: 'home', path: '/', match: (p) => p === '/', label: 'Огляд', Icon: Home },
-  {
-    id: 'projects',
-    path: '/projects',
-    match: (p) => p === '/projects' || p.startsWith('/projects/'),
-    label: 'Проекти',
-    Icon: Building2,
-  },
-  {
-    id: 'calculator',
-    path: '/calculator',
-    match: (p) => p.startsWith('/calculator'),
-    label: 'Калькулятор',
-    Icon: Calculator,
-  },
-  {
-    id: 'invoices',
-    path: '/invoices',
-    match: (p) => p.startsWith('/invoices'),
-    label: 'Рахунки',
-    Icon: FileText,
-  },
-  {
-    id: 'clients',
-    path: '/clients',
-    match: (p) => p.startsWith('/clients'),
-    label: 'Клієнти',
-    Icon: Users,
-  },
-];
+import { MaistroLogo } from './MaistroLogo';
+import { activeTabFor, NAV_TABS, showQuickBar } from '../app/navTabs';
 
 /**
  * Desktop header — primary nav + quick actions for monitor layouts.
@@ -75,10 +27,8 @@ export const TopNav: React.FC = () => {
 
   const currentLanguage = languages.find((lang) => lang.code === language) || languages[0];
 
-  const activeId =
-    TABS.find((tab) => tab.id !== 'projects' && tab.match(pathname))?.id ||
-    TABS.find((tab) => tab.id === 'projects' && tab.match(pathname))?.id ||
-    (pathname === '/' ? 'home' : '');
+  const activeId = activeTabFor(pathname);
+  const quick = showQuickBar(pathname);
 
   return (
     <nav
@@ -97,20 +47,14 @@ export const TopNav: React.FC = () => {
             className="inline-flex items-center gap-2 p-0 m-0 bg-transparent border-0 cursor-pointer shrink-0"
             aria-label="Home"
           >
-            <img
-              src="/logo-cpc-full.jpg"
-              alt="CPC — Construction Project Calculator"
-              className="h-9 w-auto max-w-[11rem] rounded-md object-contain"
-              draggable={false}
-            />
+            <MaistroLogo size={30} />
           </button>
 
           <div className="flex items-center gap-1 flex-1 justify-center min-w-0 px-2">
-            {TABS.map((tab) => {
+            {NAV_TABS.map((tab) => {
               const active = tab.id === activeId;
-              const labelKey = `nav${tab.id.charAt(0).toUpperCase()}${tab.id.slice(1)}`;
-              const translated = t(labelKey);
-              const label = translated === labelKey ? tab.label : translated;
+              const translated = t(tab.labelKey);
+              const label = translated === tab.labelKey ? tab.label : translated;
               return (
                 <button
                   key={tab.id}
@@ -119,7 +63,7 @@ export const TopNav: React.FC = () => {
                   className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg text-[13px] font-medium border-0 cursor-pointer transition-colors"
                   style={{
                     color: active ? 'var(--cpc-copper-light)' : 'var(--cpc-muted)',
-                    background: active ? 'rgba(200,121,74,0.12)' : 'transparent',
+                    background: active ? 'rgba(233,154,68,0.14)' : 'transparent',
                   }}
                   aria-current={active ? 'page' : undefined}
                 >
@@ -170,7 +114,7 @@ export const TopNav: React.FC = () => {
                                 : 'var(--cpc-muted)',
                             background:
                               language === lang.code
-                                ? 'rgba(200, 121, 74, 0.12)'
+                                ? 'rgba(233,154,68,0.14)'
                                 : 'transparent',
                           }}
                         >
@@ -186,12 +130,12 @@ export const TopNav: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => navigate('/settings')}
+              onClick={() => navigate('/profile')}
               className="p-2 rounded-lg transition-all border-0 bg-transparent cursor-pointer"
               style={{ color: 'var(--cpc-muted)' }}
-              aria-label="Settings"
+              aria-label="Profile"
             >
-              <Settings className="h-4 w-4" />
+              <User className="h-4 w-4" />
             </button>
 
             <button
@@ -206,9 +150,11 @@ export const TopNav: React.FC = () => {
           </div>
         </div>
 
-        <div className="pb-2.5">
-          <QuickActionsBar handlers={qa?.handlers} />
-        </div>
+        {quick ? (
+          <div className="pb-2.5">
+            <QuickActionsBar handlers={qa?.handlers} />
+          </div>
+        ) : null}
       </div>
     </nav>
   );

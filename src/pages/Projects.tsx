@@ -384,7 +384,7 @@ export default function Projects() {
 
   return (
     <div className="cpc-page pb-4">
-      <CpcPageHeader title="Проекти" onNew={() => setOpen(true)} newLabel={newLabel} />
+      <CpcPageHeader title="Об’єкти" onNew={() => setOpen(true)} newLabel={newLabel} />
       <CpcSearch value={query} onChange={setQuery} placeholder={searchPlaceholder} />
       <CpcFilterChips chips={chips} active={filter} onChange={setFilter} />
 

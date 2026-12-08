@@ -24,45 +24,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
     <!-- PWA Configuration -->
-    <meta name="theme-color" content="#15181D" />
+    <meta name="theme-color" content="#141618" />
     <meta name="cpc-build" content="cpc-deploy-20261010a" />
-    <meta name="description" content="Construction Project Calculator (CPC) is a global construction calculator and invoice app with 24 languages, 21 currencies, PDF invoices, receipt tracking and client management." />
-    <meta name="keywords" content="construction calculator, CPC, Construction Project Calculator, invoice app, builder app, PDF invoice, contractor tool, строительный калькулятор, Rechnung app, будівельний калькулятор, рахунок фактура" />
+    <meta name="description" content="MAISTRO Smart Work — розрахунки робіт і матеріалів, об’єкти, фінанси, чеки та документи для майстрів і малого бізнесу." />
+    <meta name="keywords" content="MAISTRO, Smart Work, construction calculator, invoice app, builder app, PDF invoice, contractor tool, строительный калькулятор, Rechnung app, будівельний калькулятор, рахунок фактура" />
     <meta name="robots" content="index, follow" />
-    <meta name="author" content="Construction Project Calculator" />
+    <meta name="author" content="MAISTRO" />
     <link rel="canonical" href="https://calculatorpc.com/" />
 
-    <!-- iOS home screen: root apple-touch FIRST (Safari web-app mode), then cpc-v2 pack -->
+    <!-- MAISTRO icons -->
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/cpc-v2/apple-touch-icon-180.png" />
     <link rel="apple-touch-icon-precomposed" sizes="180x180" href="/apple-touch-icon-precomposed.png" />
-
-    <!-- ICONS (cpc-v2) -->
     <link rel="manifest" href="/manifest.json" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/icons/cpc-v2/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/icons/cpc-v2/favicon-16.png" />
-    <link rel="icon" type="image/png" sizes="48x48" href="/icons/cpc-v2/favicon-48.png" />
-    <link rel="shortcut icon" href="/icons/cpc-v2/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="/maistro-mark.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/maistro/icon-192.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <!-- Apply saved theme before first paint (no flash) -->
+    <script>
+      (function () {
+        try {
+          var p = localStorage.getItem('maistro-theme') || 'dark';
+          var t = p === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : p;
+          document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+        } catch (e) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
 
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="CPC" />
-    <meta name="application-name" content="CPC" />
+    <meta name="apple-mobile-web-app-title" content="MAISTRO" />
+    <meta name="application-name" content="MAISTRO" />
 
     <!-- Open Graph / Social Media -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://calculatorpc.com/" />
-    <meta property="og:title" content="Construction Project Calculator (CPC)" />
-    <meta property="og:description" content="Construction Project Calculator (CPC) is a global construction calculator and invoice app with 24 languages, 21 currencies, PDF invoices, receipt tracking and client management." />
+    <meta property="og:title" content="MAISTRO — Smart Work" />
+    <meta property="og:description" content="MAISTRO Smart Work — розрахунки робіт і матеріалів, об’єкти, фінанси, чеки та документи для майстрів і малого бізнесу." />
     <meta property="og:image" content="https://calculatorpc.com/og-image.png" />
-    <meta property="og:site_name" content="CPC" />
+    <meta property="og:site_name" content="MAISTRO" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Construction Project Calculator (CPC)" />
-    <meta name="twitter:description" content="Construction Project Calculator (CPC) is a global construction calculator and invoice app with 24 languages, 21 currencies, PDF invoices, receipt tracking and client management." />
+    <meta name="twitter:title" content="MAISTRO — Smart Work" />
+    <meta name="twitter:description" content="MAISTRO Smart Work — розрахунки робіт і матеріалів, об’єкти, фінанси, чеки та документи для майстрів і малого бізнесу." />
     <meta name="twitter:image" content="https://calculatorpc.com/og-image.png" />
 
-    <title>Construction Project Calculator (CPC)</title>
+    <title>MAISTRO — Smart Work</title>
   </head>
   <body>
     <div id="root"></div>

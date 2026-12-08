@@ -7,6 +7,8 @@ import {
   CpcStatusBadge,
   invoiceStatusLabel,
   invoiceStatusTone,
+  projectStatusLabel,
+  projectStatusTone,
 } from '../components/cpc/CpcStatusBadge';
 import { useQuickActionHandlers } from '../components/QuickActionsContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -14,8 +16,8 @@ import { useToastContext } from '../contexts/ToastContext';
 import { supabase } from '../lib/supabase';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { X } from 'lucide-react';
-import { computeHomeMoney } from '../lib/homeMoney';
+import { Calculator, ChevronRight, Plus, ScanLine, X } from 'lucide-react';
+import { useMoneySummary, formatEur } from '../features/finance/useMoneySummary';
 import { getLastProjectId } from '../lib/lastProject';
 import { resolveInvoiceStatus } from '../lib/invoiceFromProject';
 import {
@@ -38,100 +40,39 @@ export const Home: React.FC = () => {
   const [address, setAddress] = useState('');
   const [currency, setCurrency] = useState('EUR');
 
-  const { data: session } = useQuery({
-    queryKey: ['session'],
-    queryFn: async () => {
-      const { data } = await supabase.auth.getSession();
-      return data.session;
-    },
-  });
-
-  const { data: invoices = [] } = useQuery({
-    queryKey: ['invoices', session?.user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('invoices')
-        .select('*, clients(name)')
-        .eq('user_id', session?.user?.id || '')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!session?.user?.id,
-  });
-
-  const { data: expenseDocuments = [] } = useQuery({
-    queryKey: ['expense_documents', session?.user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('expense_documents')
-        .select('*')
-        .eq('user_id', session?.user?.id || '');
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!session?.user?.id,
-  });
+  const { userId, incomeInvoices, money, unpaidTotal } = useMoneySummary();
+  const nowMonth = new Date().getMonth();
+  const monthIncome = money.months[nowMonth]?.income ?? 0;
+  const monthNet = monthIncome - (money.months[nowMonth]?.expenses ?? 0);
 
   const { data: clients = [] } = useQuery({
-    queryKey: ['clients-count', session?.user?.id],
+    queryKey: ['clients-count', userId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('clients')
         .select('id, name, address')
-        .eq('user_id', session?.user?.id || '')
+        .eq('user_id', userId || '')
         .order('name');
       if (error) throw error;
       return data || [];
     },
-    enabled: !!session?.user?.id,
+    enabled: !!userId,
   });
 
   const { data: projects = [] } = useQuery({
-    queryKey: ['projects', session?.user?.id],
-    enabled: !!session?.user?.id,
+    queryKey: ['projects', userId],
+    enabled: !!userId,
     queryFn: listProjects,
     retry: false,
   });
 
-  const uploadedInvoices = invoices.filter(
-    (inv) => inv.source === 'uploaded' || inv.uploaded_pdf_url
-  );
-  const incomeInvoices = invoices.filter(
-    (inv) => !(inv.source === 'uploaded' || inv.uploaded_pdf_url)
-  );
-  const expenseInvoiceIds = new Set(
-    expenseDocuments
-      .map((exp: { invoice_id?: string | null }) => exp.invoice_id)
-      .filter((id) => !!id)
-  );
-  const uploadedExpenses = uploadedInvoices
-    .filter((inv) => !expenseInvoiceIds.has(inv.id))
-    .map((inv) => ({
-      total_amount: Number(inv.uploaded_amount ?? inv.total_gross ?? inv.total_net ?? 0),
-      document_date: inv.date || inv.created_at,
-      created_at: inv.created_at,
-    }));
-  const money = computeHomeMoney(incomeInvoices, [...expenseDocuments, ...uploadedExpenses]);
-
-  const unpaidTotal = incomeInvoices
-    .filter((inv) => inv.status === 'sent' || inv.status === 'draft')
-    .reduce((sum, inv) => sum + Number(inv.total_gross || 0), 0);
-
   const recentInvoices = incomeInvoices.slice(0, 5);
-  const invoiceCount = incomeInvoices.length;
 
-  const formatAmount = (v: number) =>
-    new Intl.NumberFormat('de-DE', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(v) + ' €';
-
-  const formatAmountShort = (v: number) =>
-    new Intl.NumberFormat('de-DE', {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(v) + ' €';
+  const formatAmount = (v: number) => formatEur(v, 2);
+  const formatAmountShort = (v: number) => formatEur(v, 0);
+  const activeProjects = (projects as Project[]).filter(
+    (p) => p.status === 'in_progress' || p.status === 'draft',
+  ).slice(0, 3);
 
   const createMut = useMutation({
     mutationFn: () =>
@@ -202,21 +143,80 @@ export const Home: React.FC = () => {
 
   return (
     <div className="cpc-page flex flex-col gap-2 pb-4">
-      {/* Balance — visual spec */}
-      <div className="cpc-card flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <small className="cpc-card-label">Загальний баланс</small>
-          <b className="block text-[20px] font-semibold cpc-copper tabular-nums truncate">
-            {formatAmount(money.profit)}
-          </b>
-        </div>
-        <div className="text-right cpc-muted text-[12px] shrink-0">
-          Рахунків:{' '}
-          <b style={{ color: 'var(--cpc-text)' }}>{invoiceCount}</b>
-        </div>
+      {/* Hero: this month */}
+      <div className="m-hero">
+        <small className="cpc-card-label">Мій дохід за місяць</small>
+        <b className="block text-[34px] leading-tight font-bold tabular-nums" style={{ color: 'var(--cpc-text)' }}>
+          {formatAmountShort(monthIncome)}
+        </b>
+        <span className="text-[12px]" style={{ color: monthNet >= 0 ? 'var(--m-success)' : 'var(--m-danger)' }}>
+          Чистий за місяць: {formatAmount(monthNet)}
+        </span>
       </div>
 
+      {/* Three primary actions */}
+      <div className="grid grid-cols-3 gap-2">
+        <button type="button" className="m-action m-action--success" onClick={() => setProjectOpen(true)}>
+          <Plus size={28} strokeWidth={2.25} />
+          <span>Новий об’єкт</span>
+        </button>
+        <button type="button" className="m-action m-action--accent" onClick={() => navigate('/calculator')}>
+          <Calculator size={28} strokeWidth={2} />
+          <span>Розрахувати</span>
+        </button>
+        <button type="button" className="m-action" onClick={() => navigate('/scan')}>
+          <ScanLine size={28} strokeWidth={2} />
+          <span>Сканувати чек</span>
+        </button>
+      </div>
+
+      {/* Active objects */}
+      <div className="flex items-center justify-between px-0.5 mt-1">
+        <b className="font-semibold text-[14px]" style={{ color: 'var(--cpc-text)' }}>
+          Активні об’єкти
+        </b>
+        <button
+          type="button"
+          onClick={() => navigate('/projects')}
+          className="cpc-copper text-[12px] font-medium bg-transparent border-0 cursor-pointer inline-flex items-center"
+        >
+          Усі об’єкти <ChevronRight size={14} />
+        </button>
+      </div>
+      {activeProjects.length === 0 ? (
+        <div className="cpc-card text-center py-4">
+          <p className="cpc-muted text-sm">Активних об’єктів немає</p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {activeProjects.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => navigate(`/projects/${p.id}`)}
+              className="cpc-card w-full text-left flex items-center justify-between gap-2"
+            >
+              <div className="min-w-0">
+                <span className="block text-[14px] font-medium truncate" style={{ color: 'var(--cpc-text)' }}>
+                  {p.name}
+                </span>
+                {p.address ? (
+                  <span className="block text-[12px] truncate cpc-muted">{p.address}</span>
+                ) : null}
+                <div className="mt-1.5">
+                  <CpcStatusBadge label={projectStatusLabel(p.status)} tone={projectStatusTone(p.status)} />
+                </div>
+              </div>
+              <ChevronRight size={18} className="shrink-0 cpc-muted" />
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Stats — 2×2 mobile, 4-up on desktop */}
+      <b className="font-semibold text-[14px] px-0.5 mt-1" style={{ color: 'var(--cpc-text)' }}>
+        {new Date().getFullYear()}
+      </b>
       <div className="grid grid-cols-2 gap-2 cpc-desk-stats">
         <button
           type="button"
@@ -347,7 +347,7 @@ export const Home: React.FC = () => {
             >
               <div className="flex items-center justify-between mb-3">
                 <h2 className="font-semibold" style={{ color: 'var(--cpc-text)' }}>
-                  Новий проект
+                  Новий об’єкт
                 </h2>
                 <button
                   type="button"

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Globe, Settings } from 'lucide-react';
+import { Globe, User } from 'lucide-react';
+import { MaistroLogo } from './MaistroLogo';
 import { useQuery } from '@tanstack/react-query';
 import { useLanguage } from '../contexts/LanguageContext';
 import { languages } from '../lib/languages';
@@ -72,12 +73,7 @@ export const MobileTopNav: React.FC = () => {
           className="shrink-0 p-0 m-0 bg-transparent border-0 cursor-pointer"
           aria-label="Home"
         >
-          <img
-            src="/logo-cpc-full.jpg"
-            alt="CPC"
-            className="h-8 w-auto max-w-[9.5rem] rounded-md object-contain block"
-            draggable={false}
-          />
+          <MaistroLogo size={26} />
         </button>
 
         <span className="text-[12px] truncate min-w-0" style={{ color: 'var(--cpc-muted)' }}>
@@ -99,12 +95,12 @@ export const MobileTopNav: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => navigate('/settings')}
-            className="p-2 rounded-lg active:scale-95 transition-transform"
+            onClick={() => navigate('/profile')}
+            className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg"
             style={{ color: 'var(--cpc-muted)' }}
-            aria-label="Settings"
+            aria-label="Profile"
           >
-            <Settings className="h-[18px] w-[18px]" />
+            <User className="h-5 w-5" />
           </button>
         </div>
       </div>

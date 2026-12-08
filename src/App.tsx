@@ -57,6 +57,8 @@ const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
 const Owner = lazy(() => import('./pages/Owner'));
 const Contact = lazy(() => import('./pages/Contact'));
 const Chat = lazy(() => import('./pages/Chat'));
+const FinanceHome = lazy(() => import('./features/finance/FinanceHome'));
+const ProfileHome = lazy(() => import('./features/profile/ProfileHome'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -224,6 +226,8 @@ function AppContent() {
               }
             />
 
+            <Route path="/finance" element={<ProtectedRoute><FinanceHome /></ProtectedRoute>} />
+            <Route path="/profile" element={<ProtectedRoute><ProfileHome /></ProtectedRoute>} />
             <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>} />
             <Route path="/language" element={<ProtectedRoute><Language /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />

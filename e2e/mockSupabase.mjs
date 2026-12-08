@@ -1,0 +1,71 @@
+// Mocks the Supabase REST/Auth API in Playwright so UI can be checked without a live backend.
+// Data here is synthetic. Not used in production.
+export const SUPABASE_REF = 'dnqudrucyypmfuskyfjw';
+const USER = {
+  id: '11111111-1111-4111-8111-111111111111',
+  email: 'test.master@example.com',
+  aud: 'authenticated',
+  role: 'authenticated',
+  user_metadata: { full_name: 'Тест Майстер' },
+  app_metadata: { provider: 'email' },
+  created_at: '2026-01-01T00:00:00Z',
+};
+
+function b64url(obj) {
+  return Buffer.from(JSON.stringify(obj)).toString('base64url');
+}
+
+export function fakeSession() {
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const access_token = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({ sub: USER.id, exp, role: 'authenticated' })}.sig`;
+  return { access_token, refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: exp, user: USER };
+}
+
+const y = new Date().getFullYear();
+const mo = String(new Date().getMonth() + 1).padStart(2, '0');
+const TABLES = {
+  invoices: [
+    { id: 'i1', status: 'paid', date: `${y}-${mo}-03`, total_gross: 2450, document_number: '2026-014', client_name: 'Олександр Коваль', created_at: `${y}-${mo}-03` },
+    { id: 'i2', status: 'sent', date: `${y}-${mo}-10`, total_gross: 1260, document_number: '2026-015', client_name: 'Марія Шевченко', created_at: `${y}-${mo}-10` },
+    { id: 'i3', status: 'paid', date: `${y}-02-11`, total_gross: 3100, document_number: '2026-004', client_name: 'Ірина Петренко', created_at: `${y}-02-11` },
+  ],
+  expense_documents: [
+    { id: 'e1', total_amount: 128.5, document_date: `${y}-${mo}-14`, created_at: `${y}-${mo}-14` },
+    { id: 'e2', total_amount: 640, document_date: `${y}-02-15`, created_at: `${y}-02-15` },
+  ],
+  projects: [
+    { id: 'p1', user_id: USER.id, name: 'Квартира, вул. Шевченка, 12', address: 'Мадрид', status: 'in_progress', currency: 'EUR', expense_budget: 0, created_at: `${y}-01-02`, updated_at: `${y}-01-02` },
+    { id: 'p2', user_id: USER.id, name: 'Ванна кімната, вул. Франка, 8', address: null, status: 'draft', currency: 'EUR', expense_budget: 0, created_at: `${y}-01-05`, updated_at: `${y}-01-05` },
+  ],
+  clients: [{ id: 'c1', name: 'Олександр Коваль', address: 'Мадрид', user_id: USER.id }],
+  company_profile: { company_name: 'MAISTRO Renovation S.L.' },
+  subscriptions: { status: 'active', plan: 'monthly' },
+  app_owners: [],
+};
+
+export async function installSupabaseMock(page) {
+  const session = fakeSession();
+  await page.addInitScript(
+    ([key, s]) => {
+      localStorage.setItem(key, JSON.stringify(s));
+      localStorage.setItem('cpc-onboarded', '1');
+    },
+    [`sb-${SUPABASE_REF}-auth-token`, session],
+  );
+  await page.route(`https://${SUPABASE_REF}.supabase.co/**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith('/auth/v1/user')) return route.fulfill({ json: session.user });
+    if (url.pathname.startsWith('/auth/v1/')) return route.fulfill({ json: session });
+    const m = url.pathname.match(/^\/rest\/v1\/([a-z_]+)/);
+    if (m) {
+      const data = TABLES[m[1]];
+      const accept = route.request().headers()['accept'] || '';
+      const single = accept.includes('vnd.pgrst.object');
+      if (data === undefined) return route.fulfill({ json: single ? null : [] });
+      if (single) return route.fulfill({ json: Array.isArray(data) ? data[0] ?? null : data });
+      return route.fulfill({ json: Array.isArray(data) ? data : [data] });
+    }
+    if (url.pathname.startsWith('/rest/v1/rpc/')) return route.fulfill({ json: false });
+    return route.fulfill({ status: 200, json: {} });
+  });
+}
