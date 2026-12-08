@@ -8,7 +8,7 @@ export type Cents = number;
 export function toCents(v: unknown): Cents | null {
   if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 100) : null;
   if (typeof v !== 'string') return null;
-  let s = v.trim().replace(/[\s €$£₴zł]/g, '');
+  let s = v.trim().replace(/[\s\u00a0€$£₴zł]/g, '');
   if (!s) return null;
   const neg = s.startsWith('-');
   if (neg) s = s.slice(1);

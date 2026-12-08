@@ -3,7 +3,8 @@
 # Usage: db-test/run.sh            (needs postgresql-16 binaries; never touches a real database)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PGBIN="${PGBIN:-/usr/lib/postgresql/16/bin}"
+PGBIN="${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}"
+[ -x "$PGBIN/initdb" ] || { echo "Postgres server binaries not found (install postgresql-16)"; exit 2; }
 DATA="$(mktemp -d)"
 AS=()
 PORT="${PGPORT_TEST:-54329}"
