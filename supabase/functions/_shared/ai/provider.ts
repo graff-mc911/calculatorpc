@@ -7,6 +7,8 @@ export type AiRequest = {
   schemaName: string;
   maxOutputTokens: number;
   timeoutMs: number;
+  /** 'high' for small print such as receipts; default 'auto'. */
+  imageDetail?: 'auto' | 'low' | 'high';
 };
 
 export type AiResponse = { json: unknown; model: string; inputTokens: number; outputTokens: number };

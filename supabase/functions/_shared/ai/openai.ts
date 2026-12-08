@@ -25,7 +25,7 @@ export class OpenAiProvider implements AiProvider {
                   role: m.role,
                   content: [
                     { type: 'text', text: m.text },
-                    ...m.images.map((url) => ({ type: 'image_url', image_url: { url, detail: 'auto' } })),
+                    ...m.images.map((url) => ({ type: 'image_url', image_url: { url, detail: req.imageDetail ?? 'auto' } })),
                   ],
                 }
               : { role: m.role, content: m.text },

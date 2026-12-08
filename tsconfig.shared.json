@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "noEmit": true },
-  "include": ["src/vite-env.d.ts", "supabase/functions/_shared/ai/**/*.ts", "scripts/**/*.mts"]
+  "include": ["src/vite-env.d.ts", "supabase/functions/_shared/ai/**/*.ts", "supabase/functions/_shared/receipt/**/*.ts", "scripts/**/*.mts"]
 }

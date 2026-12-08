@@ -30,6 +30,9 @@ import {
   serializeOcr,
 } from '../lib/scanQueue';
 import { recognizeReceiptSmart } from '../lib/openaiReceiptOCR';
+import { findReceiptDuplicates, type SavedReceipt } from '../lib/receiptDuplicates';
+import { sha256Hex, type DuplicateMatch } from '../core/receipts/dedupe';
+import { normalizeReceiptDateSafe } from '../lib/receiptFieldNormalize';
 import {
   saveExpenseFromScan,
   uploadScannedFileWithFallback,
@@ -81,6 +84,14 @@ type PendingSave = {
   fileUrl: string;
   file: File;
   queueItem: ScanQueueItem;
+  fileSha256: string | null;
+  duplicates: DuplicateMatch<SavedReceipt>[];
+};
+
+const DUP_LEVEL_LABEL: Record<DuplicateMatch<SavedReceipt>['level'], string> = {
+  exact: 'Той самий чек',
+  likely: 'Дуже схожий',
+  possible: 'Можливо, той самий',
 };
 
 type ActionStep = 'menu' | 'pickInvoice';
@@ -273,6 +284,22 @@ export default function ScanReceipt() {
         showError(t('fileTooLarge') || 'File too large (max 20 MB)');
         return;
       }
+      try {
+        const hash = await sha256Hex(await file.arrayBuffer());
+        const same = (await findReceiptDuplicates({ merchant: '', date: null, total: null, fileSha256: hash })).filter(
+          (d) => d.level === 'exact',
+        );
+        if (
+          same.length > 0 &&
+          !window.confirm(
+            `Цей файл уже збережено (${same[0].item.merchant || 'чек'}, ${same[0].item.date || ''}). Розпізнати ще раз?`,
+          )
+        ) {
+          return;
+        }
+      } catch {
+        // advisory only
+      }
       const item = await scanQueue.enqueue(file, { wifiOnly });
       showSuccess(t('addedToQueue'));
       await refresh();
@@ -401,7 +428,21 @@ export default function ScanReceipt() {
       if (!url) {
         url = await uploadScannedFileWithFallback(file);
       }
-      setPendingSave({ data, fileUrl: url, file, queueItem: reviewItem });
+      let fileSha256: string | null = null;
+      let duplicates: DuplicateMatch<SavedReceipt>[] = [];
+      try {
+        fileSha256 = await sha256Hex(await file.arrayBuffer());
+        duplicates = await findReceiptDuplicates({
+          merchant: data.store_name,
+          date: normalizeReceiptDateSafe(data.date) || null,
+          total: data.total,
+          receiptNumber: data.receipt_number,
+          fileSha256,
+        });
+      } catch {
+        // duplicate check is advisory: never block saving because of it
+      }
+      setPendingSave({ data, fileUrl: url, file, queueItem: reviewItem, fileSha256, duplicates });
       setActionStep('menu');
       setReviewItem(null);
     } catch (err: unknown) {
@@ -416,6 +457,7 @@ export default function ScanReceipt() {
     await saveExpenseFromScan(pending.data, pending.fileUrl, {
       invoiceId: options?.invoiceId,
       clientId: options?.clientId,
+      fileSha256: pending.fileSha256,
     });
   };
 
@@ -864,6 +906,22 @@ export default function ScanReceipt() {
                 </button>
               </div>
 
+              {actionStep === 'menu' && pendingSave.duplicates.length > 0 && (
+                <div className="m-alert mb-3" role="alert" aria-label="Можливий дублікат">
+                  <b className="block mb-1">Схоже, цей чек уже збережено</b>
+                  <ul className="space-y-0.5 text-[13px]">
+                    {pendingSave.duplicates.slice(0, 3).map((d) => (
+                      <li key={`${d.item.source}-${d.item.id}`}>
+                        {DUP_LEVEL_LABEL[d.level]}: {d.item.merchant || '—'} · {d.item.date || '—'} ·{' '}
+                        {String(d.item.total ?? '')} € ({d.reasons.join(', ')})
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-[12px] mt-1 opacity-90">
+                    Якщо це інша покупка — виберіть дію нижче. Інакше закрийте вікно, щоб не порахувати витрату двічі.
+                  </p>
+                </div>
+              )}
               {actionStep === 'menu' ? (
                 <div className="space-y-2">
                   <button
