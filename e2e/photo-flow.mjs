@@ -47,7 +47,7 @@ async function run(storageMissing) {
   await page.getByRole('button', { name: 'Розрахувати' }).click();
   await page.getByAltText('Схема приміщення').waitFor({ timeout: 5000 }).catch(() => {});
   check(await page.getByAltText('Схема приміщення').isVisible(), 'room schema rendered in result');
-  check(await page.getByText('На фото: двері, вікно').isVisible(), 'visible elements from photo analysis shown');
+  check(await page.getByText('На фото: двері, вікно').waitFor({ timeout: 5000 }).then(() => true, () => false), 'visible elements from photo analysis shown');
   await page.locator('select').selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Зберегти результат' }).click();
   await page.waitForTimeout(1500);
