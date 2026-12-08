@@ -6,6 +6,7 @@ import {
   FileText,
   Home,
   Users,
+  type LucideIcon,
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { QuickActionsBar } from './QuickActionsBar';
@@ -16,7 +17,7 @@ type Tab = {
   path: string;
   match: (pathname: string) => boolean;
   label: string;
-  Icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+  Icon: LucideIcon;
 };
 
 const TABS: Tab[] = [

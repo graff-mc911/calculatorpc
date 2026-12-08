@@ -1309,9 +1309,10 @@ export default function ProjectDetail() {
                       {paidAmt > 0 ? ` · оплачено ${formatCompact(paidAmt, currency)}` : ''}
                     </p>
                   </div>
-                  <CpcStatusBadge tone={invoiceStatusTone(status)}>
-                    {invoiceStatusLabel(status)}
-                  </CpcStatusBadge>
+                  <CpcStatusBadge
+                    tone={invoiceStatusTone(status)}
+                    label={invoiceStatusLabel(status)}
+                  />
                 </button>
               );
             })}

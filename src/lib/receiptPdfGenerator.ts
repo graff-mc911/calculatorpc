@@ -293,14 +293,14 @@ export async function generateCustomPDF(options: PDFOptions): Promise<void> {
     // Store name
     if (storeName) {
       doc.setFontSize(12);
-      doc.setFont(undefined, 'bold');
+      doc.setFont(doc.getFont().fontName, 'bold');
       doc.text(`Магазин: ${storeName}`, 15, yPosition);
       yPosition += 10;
     }
 
     // Date
     doc.setFontSize(10);
-    doc.setFont(undefined, 'normal');
+    doc.setFont(doc.getFont().fontName, 'normal');
     doc.text(`Дата: ${formatDate(date)}`, 15, yPosition);
     yPosition += 8;
 
@@ -312,7 +312,7 @@ export async function generateCustomPDF(options: PDFOptions): Promise<void> {
 
     // Amount
     doc.setFontSize(14);
-    doc.setFont(undefined, 'bold');
+    doc.setFont(doc.getFont().fontName, 'bold');
     doc.setTextColor(230, 100, 30);
     doc.text(`Сума: ${totalAmount}`, 15, yPosition);
 
@@ -335,7 +335,7 @@ export async function generateCustomPDF(options: PDFOptions): Promise<void> {
 
     // Title
     doc.setFontSize(18);
-    doc.setFont(undefined, 'bold');
+    doc.setFont(doc.getFont().fontName, 'bold');
     doc.setTextColor(30, 34, 40);
     const titleLines = doc.splitTextToSize(title, contentWidth);
     doc.text(titleLines, marginLeft, yPosition);
@@ -344,7 +344,7 @@ export async function generateCustomPDF(options: PDFOptions): Promise<void> {
     // Subtitle (if present)
     if (subtitle) {
       doc.setFontSize(11);
-      doc.setFont(undefined, 'normal');
+      doc.setFont(doc.getFont().fontName, 'normal');
       doc.setTextColor(100, 100, 100);
       const subtitleLines = doc.splitTextToSize(subtitle, contentWidth);
       doc.text(subtitleLines, marginLeft, yPosition);
@@ -358,7 +358,7 @@ export async function generateCustomPDF(options: PDFOptions): Promise<void> {
 
     // Content
     doc.setFontSize(11);
-    doc.setFont(undefined, 'normal');
+    doc.setFont(doc.getFont().fontName, 'normal');
     doc.setTextColor(40, 40, 40);
     const contentLines = doc.splitTextToSize(content, contentWidth);
     doc.text(contentLines, marginLeft, yPosition);
@@ -366,7 +366,7 @@ export async function generateCustomPDF(options: PDFOptions): Promise<void> {
     // Footer
     if (footer) {
       doc.setFontSize(9);
-      doc.setFont(undefined, 'normal');
+      doc.setFont(doc.getFont().fontName, 'normal');
       doc.setTextColor(130, 130, 130);
       const footerLines = doc.splitTextToSize(footer, contentWidth);
       const footerY = 290 - footerLines.length * 5;

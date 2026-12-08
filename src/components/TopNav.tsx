@@ -9,6 +9,7 @@ import {
   LogOut,
   Settings,
   Users,
+  type LucideIcon,
 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { supabase } from '../lib/supabase';
@@ -22,7 +23,7 @@ type Tab = {
   path: string;
   match: (pathname: string) => boolean;
   label: string;
-  Icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+  Icon: LucideIcon;
 };
 
 const TABS: Tab[] = [

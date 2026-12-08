@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**']
   pull_request:
 
 jobs:
@@ -19,4 +19,11 @@ jobs:
         run: |
           test -s src/components/invoice/Din5008InvoiceDocument.tsx
           grep -q 'export const InvoiceDocument' src/components/invoice/Din5008InvoiceDocument.tsx
-      - run: npm run build
+      - name: TypeScript
+        run: npm run typecheck
+      - name: ESLint
+        run: npm run lint
+      - name: Tests (verify scripts)
+        run: npm test
+      - name: Production build
+        run: npm run build

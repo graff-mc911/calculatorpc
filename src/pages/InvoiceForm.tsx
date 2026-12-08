@@ -1095,7 +1095,7 @@ export const InvoiceForm: React.FC = () => {
                 label: `${c.code} (${c.symbol})`,
               }))}
               value={formData.currency}
-              onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
+              onChange={(e) => setFormData({ ...formData, currency: asCpcCurrency(e.target.value, formData.currency) })}
             />
 
             <Select

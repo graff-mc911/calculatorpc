@@ -73,7 +73,7 @@ export const Clients: React.FC = () => {
     queryFn: async () => {
       const userId = session?.user?.id || '';
       if (!userId) return [];
-      if (!navigator.onLine) return offlineStore.getClients(userId);
+      if (!navigator.onLine) return (await offlineStore.getClients(userId)) as unknown as Client[];
 
       const { data, error } = await supabase
         .from('clients')
@@ -83,7 +83,7 @@ export const Clients: React.FC = () => {
 
       if (error) {
         console.error('Помилка завантаження клієнтів:', error);
-        return offlineStore.getClients(userId);
+        return (await offlineStore.getClients(userId)) as unknown as Client[];
       }
       const rows = (data as Client[]) || [];
       await offlineStore.saveClients(rows);

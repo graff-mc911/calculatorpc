@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -435,7 +435,7 @@ export default function ScanReceipt() {
 
   const handleAttachInvoice = async (invoice: {
     id: string;
-    clients?: { name?: string } | null;
+    clients?: { name?: string } | { name?: string }[] | null;
   }) => {
     if (!pendingSave) return;
     setActionBusy(true);
