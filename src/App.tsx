@@ -48,6 +48,7 @@ const PdfCreator = lazy(() => import('./pages/PdfCreator'));
 const ScanReceipt = lazy(() => import('./pages/ScanReceipt'));
 const Prices = lazy(() => import('./pages/Prices'));
 const Calculator = lazy(() => import('./pages/Calculator'));
+const CalculatorPage = lazy(() => import('./features/calculator/CalculatorPage'));
 const Expenses = lazy(() => import('./pages/Expenses'));
 const Payments = lazy(() => import('./pages/Payments'));
 const Projects = lazy(() => import('./pages/Projects'));
@@ -215,7 +216,8 @@ function AppContent() {
             <Route path="/receipt/:id" element={<ProtectedRoute><ReceiptForm /></ProtectedRoute>} />
             <Route path="/pdf-creator" element={<ProtectedRoute><PdfCreator /></ProtectedRoute>} />
             <Route path="/prices" element={<ProtectedRoute><Prices /></ProtectedRoute>} />
-            <Route path="/calculator" element={<ProtectedRoute><Calculator /></ProtectedRoute>} />
+            <Route path="/calculator" element={<ProtectedRoute><CalculatorPage /></ProtectedRoute>} />
+            <Route path="/calculator/quick" element={<ProtectedRoute><Calculator /></ProtectedRoute>} />
             <Route path="/expenses" element={<ProtectedRoute><Expenses /></ProtectedRoute>} />
             <Route path="/payments" element={<ProtectedRoute><Payments /></ProtectedRoute>} />
             <Route path="/projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />

@@ -49,7 +49,7 @@ const TABLES = {
  * Every auth call is recorded in opts.calls (if given) as "METHOD /path".
  */
 export async function installSupabaseMock(page, opts = {}) {
-  const { loggedIn = true, auth = {}, calls } = opts;
+  const { loggedIn = true, auth = {}, calls, functions = {} } = opts;
   const session = fakeSession();
   await page.addInitScript(
     ([key, s, li]) => {
@@ -77,8 +77,21 @@ export async function installSupabaseMock(page, opts = {}) {
       if (name === 'recover' || name === 'resend') return route.fulfill({ json: {} });
       return route.fulfill({ json: session });
     }
+    const fn = url.pathname.match(/^\/functions\/v1\/([a-z-]+)/);
+    if (fn) {
+      calls?.push(`${route.request().method()} /functions/v1/${fn[1]}`);
+      const h = functions[fn[1]];
+      if (typeof h === 'function') return route.fulfill(await h(route.request()));
+      if (h) return route.fulfill(h);
+      return route.fulfill({ status: 404, json: { error: 'not_found' } });
+    }
     const m = url.pathname.match(/^\/rest\/v1\/([a-z_]+)/);
     if (m) {
+      if (route.request().method() !== 'GET') {
+        calls?.push(`${route.request().method()} /rest/v1/${m[1]}`);
+        const body = JSON.parse(route.request().postData() || '{}');
+        return route.fulfill({ status: 201, json: { id: `new-${Date.now()}`, ...body } });
+      }
       const data = TABLES[m[1]];
       const accept = route.request().headers()['accept'] || '';
       const single = accept.includes('vnd.pgrst.object');

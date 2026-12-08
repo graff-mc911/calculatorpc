@@ -36,3 +36,4 @@ jobs:
           npx vite preview --port 4173 --strictPort &
           for i in $(seq 1 30); do curl -sf http://localhost:4173 >/dev/null && break; sleep 1; done
           node e2e/auth-flow.mjs http://localhost:4173
+          node e2e/calculator-flow.mjs http://localhost:4173
