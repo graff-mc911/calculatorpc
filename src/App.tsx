@@ -57,6 +57,7 @@ const Owner = lazy(() => import('./pages/Owner'));
 const Contact = lazy(() => import('./pages/Contact'));
 const Chat = lazy(() => import('./pages/Chat'));
 const FinanceHome = lazy(() => import('./features/finance/FinanceHome'));
+const CalendarPage = lazy(() => import('./features/calendar/CalendarPage'));
 const ProfileHome = lazy(() => import('./features/profile/ProfileHome'));
 const PersonalProfilePage = lazy(() => import('./features/profile/PersonalProfilePage'));
 const SecurityPage = lazy(() => import('./features/auth/SecurityPage'));
@@ -222,6 +223,7 @@ function AppContent() {
             <Route path="/payments" element={<ProtectedRoute><Payments /></ProtectedRoute>} />
             <Route path="/projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
             <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetail /></ProtectedRoute>} />
+            <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
             <Route path="/contact" element={<ProtectedRoute><Contact /></ProtectedRoute>} />
             <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
             <Route path="/community" element={<Navigate to="/chat" replace />} />

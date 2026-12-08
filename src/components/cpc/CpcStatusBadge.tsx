@@ -1,3 +1,5 @@
+import { statusLabel, statusTone } from '../../core/projects/status';
+
 type Tone = 'draft' | 'active' | 'wait' | 'paid' | 'overdue' | 'muted';
 
 const TONE_STYLE: Record<Tone, { bg: string; fg: string }> = {
@@ -27,19 +29,11 @@ export function CpcStatusBadge({ label, tone = 'muted' }: Props) {
 }
 
 export function projectStatusTone(status: string): Tone {
-  if (status === 'paid') return 'paid';
-  if (status === 'completed') return 'wait';
-  if (status === 'in_progress') return 'active';
-  if (status === 'draft') return 'draft';
-  return 'muted';
+  return statusTone(status);
 }
 
 export function projectStatusLabel(status: string): string {
-  if (status === 'paid') return 'Оплачено';
-  if (status === 'completed') return 'Очікує оплати';
-  if (status === 'in_progress') return 'В роботі';
-  if (status === 'draft') return 'Чернетка';
-  return status;
+  return statusLabel(status);
 }
 
 export function invoiceStatusTone(status: string): Tone {

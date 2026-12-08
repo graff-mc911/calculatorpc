@@ -74,6 +74,7 @@ import {
 } from '../lib/priceCatalog';
 import { translateUnit } from '../lib/languages';
 import { supabase } from '../lib/supabase';
+import { ObjectWorkflowCard } from '../features/objects/ObjectWorkflowCard';
 
 type Sheet = null | 'work' | 'expense' | 'prepayment' | 'pdf' | 'menu' | 'linkInvoice';
 
@@ -892,6 +893,8 @@ export default function ProjectDetail() {
           </div>
         </div>
       )}
+
+      <ObjectWorkflowCard project={project} />
 
       {/* ФІНАНСОВИЙ БЛОК */}
       <div className="cpc-card mb-3">

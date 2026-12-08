@@ -50,6 +50,8 @@ const TABLES = {
  */
 export async function installSupabaseMock(page, opts = {}) {
   const { loggedIn = true, auth = {}, calls, functions = {} } = opts;
+  // opts.stateful: keep an in-memory copy of the tables so inserts/updates show up in later reads.
+  const store = opts.stateful ? { ...structuredClone(TABLES), ...structuredClone(opts.tables || {}) } : null;
   const session = fakeSession();
   await page.addInitScript(
     ([key, s, li]) => {
@@ -92,6 +94,7 @@ export async function installSupabaseMock(page, opts = {}) {
       return route.fulfill({ status: 404, json: { error: 'not_found' } });
     }
     const m = url.pathname.match(/^\/rest\/v1\/([a-z_]+)/);
+    if (m && store) return route.fulfill(handleStateful(store, m[1], url, route.request(), calls, opts.reject));
     if (m) {
       if (route.request().method() !== 'GET') {
         calls?.push(`${route.request().method()} /rest/v1/${m[1]}`);
@@ -108,4 +111,77 @@ export async function installSupabaseMock(page, opts = {}) {
     if (url.pathname.startsWith('/rest/v1/rpc/')) return route.fulfill({ json: false });
     return route.fulfill({ status: 200, json: {} });
   });
+}
+
+/** Minimal PostgREST emulation: eq/is/gte/lte filters, insert, update, delete. Synthetic data only. */
+function matches(row, url) {
+  for (const [k, v] of url.searchParams) {
+    if (['select', 'order', 'limit', 'offset', 'columns', 'on_conflict'].includes(k)) continue;
+    const val = row[k];
+    if (v.startsWith('eq.') && String(val) !== v.slice(3)) return false;
+    if (v === 'is.null' && val != null) return false;
+    if (v.startsWith('gte.') && !(val >= v.slice(4))) return false;
+    if (v.startsWith('lte.') && !(val <= v.slice(4))) return false;
+    if (v.startsWith('in.(')) {
+      const list = v.slice(4, -1).split(',').map((x) => x.replace(/^"|"$/g, ''));
+      if (!list.includes(String(val))) return false;
+    }
+  }
+  return true;
+}
+
+function handleStateful(store, table, url, req, calls, reject = {}) {
+  const method = req.method();
+  const single = (req.headers()['accept'] || '').includes('vnd.pgrst.object');
+  if (method !== 'GET') calls?.push(`${method} /rest/v1/${table}`);
+  if (!Array.isArray(store[table])) store[table] = store[table] ? [store[table]] : [];
+  const rows = store[table];
+  const out = (data) => ({ status: method === 'POST' ? 201 : 200, json: single ? (data[0] ?? null) : data });
+  if (method === 'GET') {
+    if (reject[table]) return reject[table];
+    return out(rows.filter((r) => matches(r, url)));
+  }
+  const body = JSON.parse(req.postData() || '{}');
+  const key = `${method} ${table}`;
+  if (typeof reject[key] === 'function') {
+    const r = reject[key](body);
+    if (r) return r;
+  } else if (reject[key]) return reject[key];
+  const now = new Date().toISOString();
+  if (method === 'POST') {
+    const list = (Array.isArray(body) ? body : [body]).map((b, i) => ({
+      id: `${table}-${rows.length + i + 1}`,
+      owner_id: USER.id,
+      created_at: now,
+      updated_at: now,
+      deleted_at: null,
+      done: false,
+      ...b,
+    }));
+    rows.push(...list);
+    return out(list);
+  }
+  const hit = rows.filter((r) => matches(r, url));
+  if (method === 'PATCH') {
+    for (const r of hit) {
+      // emulate the status-history trigger from migration 20261208120000
+      if (table === 'projects' && body.status && body.status !== r.status) {
+        if (!Array.isArray(store.project_status_history)) store.project_status_history = [];
+        store.project_status_history.push({
+          id: `h-${store.project_status_history.length + 1}`,
+          project_id: r.id,
+          from_status: r.status,
+          to_status: body.status,
+          changed_at: now,
+        });
+      }
+      Object.assign(r, body, { updated_at: now });
+    }
+    return out(hit);
+  }
+  if (method === 'DELETE') {
+    store[table] = rows.filter((r) => !hit.includes(r));
+    return out(hit);
+  }
+  return { status: 405, json: {} };
 }

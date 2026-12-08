@@ -20,6 +20,7 @@ import { Calculator, ChevronRight, Plus, ScanLine, X } from 'lucide-react';
 import { useMoneySummary, formatEur } from '../features/finance/useMoneySummary';
 import { getLastProjectId } from '../lib/lastProject';
 import { resolveInvoiceStatus } from '../lib/invoiceFromProject';
+import { isActiveStatus } from '../core/projects/status';
 import {
   createProject,
   listProjects,
@@ -71,7 +72,7 @@ export const Home: React.FC = () => {
   const formatAmount = (v: number) => formatEur(v, 2);
   const formatAmountShort = (v: number) => formatEur(v, 0);
   const activeProjects = (projects as Project[]).filter(
-    (p) => p.status === 'in_progress' || p.status === 'draft',
+    (p) => isActiveStatus(p.status) && !p.deleted_at,
   ).slice(0, 3);
 
   const createMut = useMutation({

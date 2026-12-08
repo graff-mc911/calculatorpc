@@ -23,7 +23,7 @@ export const NAV_TABS: NavTab[] = [
 
 const SECTION_PREFIXES: Array<[NavTabId, string[]]> = [
   // Clients and calendar live inside Objects.
-  ['projects', ['/projects', '/clients']],
+  ['projects', ['/projects', '/clients', '/calendar']],
   ['calculator', ['/calculator', '/prices']],
   ['finance', ['/finance', '/invoices', '/payments', '/expenses', '/receipts', '/receipt', '/scan']],
   [

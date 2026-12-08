@@ -15,6 +15,7 @@ eq(activeTabFor('/'), 'home', '/ → home');
 eq(activeTabFor('/projects'), 'projects', '/projects');
 eq(activeTabFor('/projects/abc'), 'projects', '/projects/:id');
 eq(activeTabFor('/clients/1/edit'), 'projects', 'clients live under objects');
+eq(activeTabFor('/calendar'), 'projects', 'calendar lives under objects');
 eq(activeTabFor('/calculator'), 'calculator', '/calculator');
 eq(activeTabFor('/prices'), 'calculator', 'prices under calculator');
 eq(activeTabFor('/invoices/new'), 'finance', 'invoices under finance');

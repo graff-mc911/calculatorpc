@@ -2,7 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Building2, Check, Trash2, X } from 'lucide-react';
+import { Building2, CalendarDays, Check, Trash2, Users, X } from 'lucide-react';
+import { matchesFilter, type StatusFilter } from '../core/projects/status';
 import { CpcFilterChips } from '../components/cpc/CpcFilterChips';
 import { CpcPageHeader } from '../components/cpc/CpcPageHeader';
 import { CpcSearch } from '../components/cpc/CpcSearch';
@@ -29,8 +30,8 @@ import {
 } from '../lib/projectsApi';
 import { supabase } from '../lib/supabase';
 
-/** Screenshot chips: Усі / В роботі / Завершені / Оплачені (`active` = draft + in_progress). */
-type FilterKey = 'all' | 'active' | 'completed' | 'paid';
+/** Chips: Усі (без архіву) / Активні / Завершені / Оплачені / Архів — see core/projects/status. */
+type FilterKey = StatusFilter;
 
 function formatCompact(value: number, currency: string) {
   const n = Number.isFinite(value) ? value : 0;
@@ -280,11 +281,8 @@ export default function Projects() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return cards.filter(({ project }) => {
-      if (filter === 'active') {
-        if (project.status !== 'draft' && project.status !== 'in_progress') return false;
-      } else if (filter !== 'all' && project.status !== filter) {
-        return false;
-      }
+      if (project.deleted_at) return false;
+      if (!matchesFilter(project.status, filter)) return false;
       if (!q) return true;
       const hay = [project.name, project.client_name || '', project.address || '']
         .join(' ')
@@ -294,16 +292,11 @@ export default function Projects() {
   }, [cards, filter, query]);
 
   const statusCounts = useMemo(() => {
-    const counts: Record<FilterKey, number> = {
-      all: projects.length,
-      active: 0,
-      completed: 0,
-      paid: 0,
-    };
+    const counts: Record<FilterKey, number> = { all: 0, active: 0, completed: 0, paid: 0, archived: 0 };
+    const keys: FilterKey[] = ['all', 'active', 'completed', 'paid', 'archived'];
     for (const p of projects) {
-      if (p.status === 'draft' || p.status === 'in_progress') counts.active += 1;
-      else if (p.status === 'completed') counts.completed += 1;
-      else if (p.status === 'paid') counts.paid += 1;
+      if (p.deleted_at) continue;
+      for (const k of keys) if (matchesFilter(p.status, k)) counts[k] += 1;
     }
     return counts;
   }, [projects]);
@@ -312,9 +305,10 @@ export default function Projects() {
   const searchPlaceholder = 'Пошук за адресою або клієнтом';
   const chips = [
     { key: 'all' as const, label: 'Усі', count: statusCounts.all },
-    { key: 'active' as const, label: 'В роботі', count: statusCounts.active },
+    { key: 'active' as const, label: 'Активні', count: statusCounts.active },
     { key: 'completed' as const, label: 'Завершені', count: statusCounts.completed },
     { key: 'paid' as const, label: 'Оплачені', count: statusCounts.paid },
+    { key: 'archived' as const, label: 'Архів', count: statusCounts.archived },
   ];
 
   const selectionCount = selectedIds.size;
@@ -385,6 +379,14 @@ export default function Projects() {
   return (
     <div className="cpc-page pb-4">
       <CpcPageHeader title="Об’єкти" onNew={() => setOpen(true)} newLabel={newLabel} />
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        <button type="button" className="m-btn !min-h-[44px] !text-[14px]" onClick={() => navigate('/calendar')}>
+          <CalendarDays size={16} /> Календар
+        </button>
+        <button type="button" className="m-btn !min-h-[44px] !text-[14px]" onClick={() => navigate('/clients')}>
+          <Users size={16} /> Клієнти
+        </button>
+      </div>
       <CpcSearch value={query} onChange={setQuery} placeholder={searchPlaceholder} />
       <CpcFilterChips chips={chips} active={filter} onChange={setFilter} />
 
