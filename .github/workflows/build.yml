@@ -36,6 +36,8 @@ jobs:
           VITE_SUPABASE_URL: https://dnqudrucyypmfuskyfjw.supabase.co
           VITE_SUPABASE_ANON_KEY: ci-mock-anon-key
         run: npm run build
+      - name: Performance budget (first-load JS)
+        run: node scripts/check-bundle.mjs
       - name: Install Chromium for UI tests
         run: npx playwright install --with-deps chromium
       - name: UI tests (mocked Supabase)
@@ -54,3 +56,4 @@ jobs:
           node e2e/security-flow.mjs http://localhost:4173
           node e2e/billing-flow.mjs http://localhost:4173
           node e2e/i18n-flow.mjs http://localhost:4173
+          node e2e/responsive-flow.mjs http://localhost:4173

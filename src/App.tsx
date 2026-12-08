@@ -13,20 +13,23 @@ import { QuickActionsProvider } from './components/QuickActionsContext';
 import { Loading } from './components/Loading';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { Home } from './pages/Home';
-import { Landing } from './pages/Landing';
-import { Invoices } from './pages/Invoices';
-import { Clients } from './pages/Clients';
-import { Account } from './pages/Account';
-import { Paywall } from './pages/Paywall';
-import { Language } from './pages/Language';
-import { PrivacyPolicy } from './pages/PrivacyPolicy';
-import { TermsOfService } from './pages/TermsOfService';
 import { DocumentMeta } from './components/DocumentMeta';
-import Settings from './pages/Settings';
-import Receipts from './pages/Receipts';
 import { initSyncManager, onSyncFlush } from './lib/syncManager';
 import { supabase } from './lib/supabase';
 
+// Route-level code splitting: only the shell + Home load up front (stage 18 performance budget).
+const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+const Landing = named(() => import('./pages/Landing'), 'Landing');
+const Invoices = named(() => import('./pages/Invoices'), 'Invoices');
+const Clients = named(() => import('./pages/Clients'), 'Clients');
+const Account = named(() => import('./pages/Account'), 'Account');
+const Paywall = named(() => import('./pages/Paywall'), 'Paywall');
+const Language = named(() => import('./pages/Language'), 'Language');
+const PrivacyPolicy = named(() => import('./pages/PrivacyPolicy'), 'PrivacyPolicy');
+const TermsOfService = named(() => import('./pages/TermsOfService'), 'TermsOfService');
+const Settings = lazy(() => import('./pages/Settings'));
+const Receipts = lazy(() => import('./pages/Receipts'));
 const InvoiceForm = lazy(() =>
   import('./pages/InvoiceForm').then((module) => ({ default: module.InvoiceForm }))
 );

@@ -162,11 +162,14 @@ export function buildLedger(src: LedgerSources): { entries: LedgerEntry[]; notes
   }
 
   // cross-source de-duplication: keep the first (documents before receipts before object expenses)
+  // Only equal amounts can match, so candidates are indexed by amount: O(n) instead of O(n²)
+  // (same order as a full scan, so results are identical).
   const kept: Exp[] = [];
+  const byCents = new Map<Cents, Exp[]>();
   for (const e of exps) {
     let merged = false;
-    for (const k of kept) {
-      if (k.source === e.source || k.cents !== e.cents) continue;
+    for (const k of byCents.get(e.cents) ?? []) {
+      if (k.source === e.source) continue;
       const cmp = compareReceipts(
         { merchant: k.merchant, date: k.date, total: k.cents / 100, receiptNumber: k.receiptNumber },
         { merchant: e.merchant, date: e.date, total: e.cents / 100, receiptNumber: e.receiptNumber },
@@ -181,7 +184,12 @@ export function buildLedger(src: LedgerSources): { entries: LedgerEntry[]; notes
         notes.push({ type: 'possible_duplicate', ids: [k.id, e.id], label: `${k.label} / ${e.label}`, cents: e.cents });
       }
     }
-    if (!merged) kept.push(e);
+    if (!merged) {
+      kept.push(e);
+      const bucket = byCents.get(e.cents);
+      if (bucket) bucket.push(e);
+      else byCents.set(e.cents, [e]);
+    }
   }
   for (const { merchant: _m, receiptNumber: _r, ...e } of kept) entries.push(e);
 
