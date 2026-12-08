@@ -43,19 +43,40 @@ const TABLES = {
   app_owners: [],
 };
 
-export async function installSupabaseMock(page) {
+/**
+ * opts.loggedIn (default true): seed a session in localStorage.
+ * opts.auth: overrides for auth endpoints, e.g. { token: {status, json}, signup: {...} }.
+ * Every auth call is recorded in opts.calls (if given) as "METHOD /path".
+ */
+export async function installSupabaseMock(page, opts = {}) {
+  const { loggedIn = true, auth = {}, calls } = opts;
   const session = fakeSession();
   await page.addInitScript(
-    ([key, s]) => {
-      localStorage.setItem(key, JSON.stringify(s));
+    ([key, s, li]) => {
+      if (li) localStorage.setItem(key, JSON.stringify(s));
+      else localStorage.removeItem(key);
       localStorage.setItem('cpc-onboarded', '1');
     },
-    [`sb-${SUPABASE_REF}-auth-token`, session],
+    [`sb-${SUPABASE_REF}-auth-token`, session, loggedIn],
   );
   await page.route(`https://${SUPABASE_REF}.supabase.co/**`, async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.startsWith('/auth/v1/user')) return route.fulfill({ json: session.user });
-    if (url.pathname.startsWith('/auth/v1/')) return route.fulfill({ json: session });
+    if (url.pathname.startsWith('/auth/v1/')) {
+      const name = url.pathname.replace('/auth/v1/', '').split('/')[0];
+      calls?.push(`${route.request().method()} /auth/v1/${name}`);
+      if (auth[name]) return route.fulfill(auth[name]);
+      if (name === 'user') {
+        const req = route.request();
+        if (req.method() === 'PUT') {
+          const body = JSON.parse(req.postData() || '{}');
+          return route.fulfill({ json: { ...session.user, user_metadata: { ...session.user.user_metadata, ...(body.data || {}) } } });
+        }
+        return route.fulfill({ json: session.user });
+      }
+      if (name === 'logout') return route.fulfill({ status: 204, body: '' });
+      if (name === 'recover' || name === 'resend') return route.fulfill({ json: {} });
+      return route.fulfill({ json: session });
+    }
     const m = url.pathname.match(/^\/rest\/v1\/([a-z_]+)/);
     if (m) {
       const data = TABLES[m[1]];

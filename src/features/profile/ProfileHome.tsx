@@ -7,6 +7,7 @@ import {
   Crown,
   FileText,
   Globe,
+  KeyRound,
   LogOut,
   MessageCircle,
   Moon,
@@ -15,6 +16,7 @@ import {
   Sun,
   SunMoon,
   Tag,
+  UserRound,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -95,7 +97,9 @@ export default function ProfileHome() {
   };
 
   const rows: Array<{ label: string; value?: string; path: string; Icon: LucideIcon }> = [
+    { label: 'Особисті дані', path: '/profile/personal', Icon: UserRound },
     { label: 'Компанія та реквізити', value: company?.company_name || undefined, path: '/settings', Icon: Building2 },
+    { label: 'Безпека та вхід', path: '/profile/security', Icon: KeyRound },
     { label: 'Клієнти', path: '/clients', Icon: Users },
     { label: 'Мова', value: lang ? `${lang.flag} ${lang.name}` : undefined, path: '/language', Icon: Globe },
     { label: 'Прайс-лист', path: '/prices', Icon: Tag },

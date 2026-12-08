@@ -19,8 +19,6 @@ import { Clients } from './pages/Clients';
 import { Account } from './pages/Account';
 import { Paywall } from './pages/Paywall';
 import { Language } from './pages/Language';
-import { Login } from './pages/Login';
-import { Signup } from './pages/Signup';
 import { PrivacyPolicy } from './pages/PrivacyPolicy';
 import { TermsOfService } from './pages/TermsOfService';
 import { DocumentMeta } from './components/DocumentMeta';
@@ -59,6 +57,12 @@ const Contact = lazy(() => import('./pages/Contact'));
 const Chat = lazy(() => import('./pages/Chat'));
 const FinanceHome = lazy(() => import('./features/finance/FinanceHome'));
 const ProfileHome = lazy(() => import('./features/profile/ProfileHome'));
+const PersonalProfilePage = lazy(() => import('./features/profile/PersonalProfilePage'));
+const SecurityPage = lazy(() => import('./features/auth/SecurityPage'));
+const LoginPage = lazy(() => import('./features/auth/LoginPage'));
+const SignupPage = lazy(() => import('./features/auth/SignupPage'));
+const ForgotPasswordPage = lazy(() => import('./features/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./features/auth/ResetPasswordPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -143,6 +147,8 @@ function AppContent() {
   const isPublicAuthPage =
     location.pathname === '/login' ||
     location.pathname === '/signup' ||
+    location.pathname === '/forgot-password' ||
+    location.pathname === '/reset-password' ||
     location.pathname === '/onboarding' ||
     location.pathname === '/privacy' ||
     location.pathname === '/terms';
@@ -182,8 +188,10 @@ function AppContent() {
         <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/onboarding" element={<Onboarding />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<Signup />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/privacy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsOfService />} />
             <Route path="/" element={<RootPage />} />
@@ -228,6 +236,8 @@ function AppContent() {
 
             <Route path="/finance" element={<ProtectedRoute><FinanceHome /></ProtectedRoute>} />
             <Route path="/profile" element={<ProtectedRoute><ProfileHome /></ProtectedRoute>} />
+            <Route path="/profile/personal" element={<ProtectedRoute><PersonalProfilePage /></ProtectedRoute>} />
+            <Route path="/profile/security" element={<ProtectedRoute><SecurityPage /></ProtectedRoute>} />
             <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>} />
             <Route path="/language" element={<ProtectedRoute><Language /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />

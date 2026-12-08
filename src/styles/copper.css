@@ -148,6 +148,78 @@
     border-bottom: 0;
   }
 
+  .m-input {
+    width: 100%;
+    min-height: 50px;
+    padding: 0 14px;
+    font-size: 16px; /* ≥16px: no iOS zoom on focus */
+    background: var(--m-card);
+    color: var(--m-text);
+    border: 1px solid var(--m-line);
+    border-radius: 12px;
+    outline: none;
+  }
+
+  .m-input:focus {
+    border-color: var(--m-accent);
+  }
+
+  .m-label {
+    display: block;
+    font-size: 13px;
+    color: var(--m-muted);
+    margin-bottom: 6px;
+  }
+
+  .m-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 16px;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    border: 1px solid var(--m-line);
+    background: var(--m-card);
+    color: var(--m-text);
+    cursor: pointer;
+  }
+
+  .m-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .m-btn--accent {
+    background: var(--m-accent);
+    border-color: var(--m-accent);
+    color: var(--m-on-accent);
+  }
+
+  .m-btn--danger {
+    background: transparent;
+    border-color: var(--m-danger);
+    color: var(--m-danger);
+  }
+
+  .m-alert {
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    border: 1px solid var(--m-danger);
+    color: var(--m-danger);
+    background: color-mix(in srgb, var(--m-danger) 10%, transparent);
+  }
+
+  .m-alert--ok {
+    border-color: var(--m-success);
+    color: var(--m-success);
+    background: color-mix(in srgb, var(--m-success) 10%, transparent);
+  }
+
   .m-group {
     border: 1px solid var(--m-line);
     border-radius: 14px;
