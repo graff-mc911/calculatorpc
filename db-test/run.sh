@@ -18,6 +18,8 @@ if [ "$(id -u)" = 0 ]; then chown postgres "$DATA"; AS=(runuser -u postgres --);
 PSQL=(psql -h "$DATA" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q -X)
 
 "${PSQL[@]}" -f "$ROOT/db-test/supabase-shim.sql"
+# optional: production-like objects that exist before any migration (see run-drift.sh)
+[ -n "${DB_TEST_PRESEED:-}" ] && "${PSQL[@]}" -f "$DB_TEST_PRESEED"
 fail=0
 for f in "$ROOT"/supabase/migrations/*.sql; do
   if ! out=$("${PSQL[@]}" -f "$f" 2>&1); then
@@ -25,10 +27,17 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   fi
 done
 [ "$fail" = 0 ] && echo "migrations: all $(ls "$ROOT"/supabase/migrations/*.sql | wc -l) applied"
+# optional: apply one migration a second time to prove it is idempotent
+if [ "$fail" = 0 ] && [ -n "${DB_TEST_REAPPLY:-}" ]; then
+  if "${PSQL[@]}" -f "$DB_TEST_REAPPLY" >/dev/null 2>&1; then echo "re-applied $(basename "$DB_TEST_REAPPLY"): OK (idempotent)"
+  else echo "RE-APPLY FAIL: $(basename "$DB_TEST_REAPPLY")"; fail=1; fi
+fi
 
 if [ "$fail" = 0 ]; then
   shopt -s nullglob
-  for t in "$ROOT"/db-test/tests/*.sql; do
+  TESTS=("$ROOT"/db-test/tests/*.sql)
+  [ -n "${DB_TEST_ONLY:-}" ] && TESTS=("$DB_TEST_ONLY")
+  for t in "${TESTS[@]}"; do
     if out=$("${PSQL[@]}" -f "$t" 2>&1); then echo "PASS $(basename "$t")"; echo "$out" | grep -oE 'NOTICE:  OK.*' | sed 's/NOTICE:  /  /' || true
     else echo "FAIL $(basename "$t")"; echo "$out" | tail -5; fail=1; fi
   done
