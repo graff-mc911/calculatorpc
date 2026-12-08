@@ -1,10 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.8";
+import { corsHeaders } from "../_shared/cors.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-};
 
 /**
  * Optional Edge Function for owner aggregates (service_role).
@@ -14,16 +10,16 @@ const corsHeaders = {
 Deno.serve(async (req) => {
   try {
     if (req.method === "OPTIONS") {
-      return new Response(null, { status: 200, headers: corsHeaders });
+      return new Response(null, { status: 200, headers: corsHeaders(req) });
     }
 
     if (req.method !== "GET" && req.method !== "POST") {
-      return json({ error: "Method not allowed" }, 405);
+      return json(req, { error: "Method not allowed" }, 405);
     }
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return json({ error: "Missing Authorization header" }, 401);
+      return json(req, { error: "Missing Authorization header" }, 401);
     }
 
     const userClient = createClient(
@@ -38,12 +34,12 @@ Deno.serve(async (req) => {
     } = await userClient.auth.getUser();
 
     if (userError || !user) {
-      return json({ error: "Unauthorized" }, 401);
+      return json(req, { error: "Unauthorized" }, 401);
     }
 
     const { data: isOwner, error: ownerError } = await userClient.rpc("is_app_owner");
     if (ownerError || !isOwner) {
-      return json({ error: "Forbidden" }, 403);
+      return json(req, { error: "Forbidden" }, 403);
     }
 
     const admin = createClient(
@@ -62,7 +58,7 @@ Deno.serve(async (req) => {
       // listUsers does not always return total; fall back to RPC via admin
       const rpc = await admin.rpc("owner_user_stats");
       if (!rpc.error && rpc.data) {
-        return json(rpc.data);
+        return json(req, rpc.data);
       }
     }
 
@@ -83,17 +79,17 @@ Deno.serve(async (req) => {
 
     total = totalUsers ?? Object.values(byCountry).reduce((a, b) => a + b, 0);
 
-    return json({ total_users: total, by_country: byCountry });
+    return json(req, { total_users: total, by_country: byCountry });
   } catch (error) {
-    return json({ error: error?.message ?? "Unknown error" }, 500);
+    return json(req, { error: error?.message ?? "Unknown error" }, 500);
   }
 });
 
-function json(data: unknown, status = 200) {
+function json(req: Request, data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
-      ...corsHeaders,
+      ...corsHeaders(req),
       "Content-Type": "application/json",
     },
   });

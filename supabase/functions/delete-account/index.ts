@@ -3,7 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.100.0";
 import { corsHeaders, json } from "../_shared/cors.ts";
 
-const BUCKETS = ["scanned-documents", "company-logos", "invoice-pdfs", "uploaded-invoices"];
+const BUCKETS = ["scanned-documents", "company-logos", "invoice-pdfs", "uploaded-invoices", "project-files"];
 // Tables created outside migrations (no FK cascade guaranteed) — deleted explicitly.
 const EXTRA_TABLES = ["expense_document_items", "expense_documents", "company_profile"];
 const RECENT_LOGIN_MS = 15 * 60 * 1000;

@@ -42,6 +42,7 @@ import {
   sumPayments,
   type InvoicePayment,
 } from '../lib/invoicePayments';
+import { useSignedUrl } from '../lib/signedUrl';
 
 type ExpenseDocumentRow = {
   id: string;
@@ -94,6 +95,7 @@ export const InvoiceView: React.FC = () => {
   const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const pdfSrc = useSignedUrl(pdfUrl);
   const [showFullScreenPDF, setShowFullScreenPDF] = useState(false);
   const [pdfZoom, setPdfZoom] = useState(100);
   const [sharing, setSharing] = useState(false);
@@ -782,7 +784,7 @@ export const InvoiceView: React.FC = () => {
               </button>
 
               <a
-                href={pdfUrl}
+                href={pdfSrc || undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-blue-400 transition-all"
@@ -805,7 +807,7 @@ export const InvoiceView: React.FC = () => {
           {!isMobile ? (
             <div className="rounded-xl overflow-hidden">
               <iframe
-                src={`${pdfUrl}#view=FitH`}
+                src={pdfSrc ? `${pdfSrc}#view=FitH` : undefined}
                 className="w-full border-0"
                 style={{ height: '800px' }}
                 title="Invoice PDF"
@@ -814,7 +816,7 @@ export const InvoiceView: React.FC = () => {
           ) : (
             <div className="rounded-xl overflow-hidden" style={{ height: '70vh' }}>
               <iframe
-                src={`${pdfUrl}#toolbar=1&navpanes=0&view=FitH`}
+                src={pdfSrc ? `${pdfSrc}#toolbar=1&navpanes=0&view=FitH` : undefined}
                 className="h-full w-full border-0 bg-white"
                 style={{ width: '100%', height: '100%' }}
                 title="Invoice PDF"
@@ -1205,7 +1207,7 @@ export const InvoiceView: React.FC = () => {
               </button>
 
               <a
-                href={pdfUrl}
+                href={pdfSrc || undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="p-2 hover:bg-white/10 rounded-lg transition-colors"
@@ -1219,7 +1221,7 @@ export const InvoiceView: React.FC = () => {
           <div className="relative flex-1 min-h-0 overflow-hidden bg-slate-800">
             {isMobile ? (
               <iframe
-                src={`${pdfUrl}#toolbar=1&navpanes=0&view=FitH`}
+                src={pdfSrc ? `${pdfSrc}#toolbar=1&navpanes=0&view=FitH` : undefined}
                 className="absolute inset-0 h-full w-full border-0 bg-white"
                 style={{ width: '100%', height: '100%', minHeight: '100%' }}
                 title="Invoice PDF Fullscreen"
@@ -1235,7 +1237,7 @@ export const InvoiceView: React.FC = () => {
                   }}
                 >
                   <iframe
-                    src={`${pdfUrl}#view=FitH`}
+                    src={pdfSrc ? `${pdfSrc}#view=FitH` : undefined}
                     className="w-full border-0"
                     style={{ height: 'calc(100vh - 90px)', minHeight: '600px' }}
                     title="Invoice PDF Fullscreen"

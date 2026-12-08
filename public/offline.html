@@ -96,7 +96,7 @@
     <h1>You're Offline</h1>
     <p>It looks like you've lost your internet connection. Some features may not be available until you reconnect.</p>
 
-    <button class="button" onclick="window.location.reload()">Try Again</button>
+    <button class="button" id="retry">Try Again</button>
 
     <div class="status" id="status">
       Connection status: Offline
@@ -120,6 +120,8 @@
 
     window.addEventListener('online', updateOnlineStatus);
     window.addEventListener('offline', updateOnlineStatus);
+
+    document.getElementById('retry').addEventListener('click', function () { window.location.reload(); });
 
     // Check connection periodically
     setInterval(updateOnlineStatus, 3000);

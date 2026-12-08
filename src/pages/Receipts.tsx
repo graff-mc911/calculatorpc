@@ -24,6 +24,7 @@ import ReceiptScanReview from '../components/ReceiptScanReview';
 import { ScannedReceiptData } from '../lib/receiptOCR';
 import { saveExpenseFromScan } from '../lib/scanSync';
 import { EXPENSE_CATEGORIES, categoryI18nKey, normalizeExpenseCategory } from '../lib/expenseCategories';
+import { useSignedUrl } from '../lib/signedUrl';
 
 interface ExpenseDocumentType {
   id: string;
@@ -52,6 +53,7 @@ const ReceiptThumbnail: React.FC<{
   onView?: () => void;
 }> = ({ fileUrl, onView }) => {
   const [imgError, setImgError] = useState(false);
+  const src = useSignedUrl(fileUrl);
 
   if (fileUrl && !imgError) {
     const isImage = /\.(jpg|jpeg|png|gif|webp|heic|heif)(\?|$)/i.test(fileUrl);
@@ -65,7 +67,7 @@ const ReceiptThumbnail: React.FC<{
           onClick={onView}
         >
           <img
-            src={fileUrl}
+            src={src || undefined}
             alt=""
             className="w-full h-full object-cover"
             onError={() => setImgError(true)}
@@ -138,6 +140,7 @@ export default function Receipts() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [expenseToDelete, setExpenseToDelete] = useState<string | null>(null);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
+  const viewerSrc = useSignedUrl(viewerUrl);
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
 
   // ---------------------------------------------------------
@@ -578,7 +581,7 @@ export default function Receipts() {
               onClick={(e) => e.stopPropagation()}
             >
               <img
-                src={viewerUrl}
+                src={viewerSrc || undefined}
                 alt="Original receipt"
                 className="max-w-full rounded-lg shadow-2xl"
                 style={{ minWidth: '100%', objectFit: 'contain' }}

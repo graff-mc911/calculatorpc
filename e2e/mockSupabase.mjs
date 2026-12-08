@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // Mocks the Supabase REST/Auth API in Playwright so UI can be checked without a live backend.
 // Data here is synthetic. Not used in production.
 export const SUPABASE_REF = 'dnqudrucyypmfuskyfjw';
@@ -48,11 +49,41 @@ const TABLES = {
  * opts.auth: overrides for auth endpoints, e.g. { token: {status, json}, signup: {...} }.
  * Every auth call is recorded in opts.calls (if given) as "METHOD /path".
  */
+const VERCEL = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+// upgrade-insecure-requests would turn the local http preview into https; it is a no-op on Vercel (https).
+export const PRODUCTION_CSP = VERCEL.headers
+  .find((h) => h.source === '/(.*)')
+  .headers.find((h) => h.key === 'Content-Security-Policy')
+  .value.split('; ')
+  .filter((d) => d !== 'upgrade-insecure-requests')
+  .join('; ');
+
+export async function enforceProductionCsp(page) {
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => {
+      setTimeout(() => {
+        throw new Error(`CSP violation: ${e.violatedDirective} blocked ${e.blockedURI || 'inline'}`);
+      });
+    });
+  });
+  await page.route(
+    (url) => url.hostname === 'localhost' || url.hostname === '127.0.0.1',
+    async (route) => {
+      if (route.request().resourceType() !== 'document') return route.fallback();
+      const res = await route.fetch();
+      return route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': PRODUCTION_CSP } });
+    },
+  );
+}
+
 export async function installSupabaseMock(page, opts = {}) {
   const { loggedIn = true, auth = {}, calls, functions = {} } = opts;
   // opts.stateful: keep an in-memory copy of the tables so inserts/updates show up in later reads.
   const store = opts.stateful ? { ...structuredClone(TABLES), ...structuredClone(opts.tables || {}) } : null;
   const session = fakeSession();
+  // Every flow runs under the production Content-Security-Policy from vercel.json; any violation
+  // becomes a page error, which each flow already asserts to be zero. (opts.csp === false to skip)
+  if (opts.csp !== false) await enforceProductionCsp(page);
   await page.addInitScript(
     ([key, s, li]) => {
       if (li) localStorage.setItem(key, JSON.stringify(s));
@@ -82,7 +113,10 @@ export async function installSupabaseMock(page, opts = {}) {
     if (url.pathname.startsWith('/storage/v1/')) {
       calls?.push(`${route.request().method()} ${url.pathname.split('/').slice(0, 6).join('/')}`);
       if (opts.storageMissing) return route.fulfill({ status: 404, json: { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' } });
-      if (url.pathname.includes('/object/sign/')) return route.fulfill({ json: { signedURL: '/object/sign/x?token=t' } });
+      if (url.pathname.includes('/object/sign/') && route.request().method() === 'POST') {
+        const objectPath = url.pathname.split('/object/sign/')[1] || 'x';
+        return route.fulfill({ json: { signedURL: `/object/sign/${objectPath}?token=t` } });
+      }
       if (route.request().method() === 'GET' && url.pathname.startsWith('/storage/v1/object/')) {
         return route.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from('FAKEJPEG') });
       }

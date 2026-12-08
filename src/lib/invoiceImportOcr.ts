@@ -5,6 +5,7 @@
  */
 import { createWorker } from 'tesseract.js';
 import * as pdfjsLib from 'pdfjs-dist';
+import { ocrWorkerOptions } from './ocrWorkerOptions';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
@@ -64,7 +65,7 @@ export async function extractEstimateTextViaOcr(file: File): Promise<string> {
   const sources: Blob[] = isPdf ? await renderPdfPagesToBlobs(file) : [file];
 
   // Same language pack as receipt OCR (already cached in the PWA)
-  const worker = await createWorker('eng+spa+deu', 1);
+  const worker = await createWorker('eng+spa+deu', 1, ocrWorkerOptions());
   try {
     await worker.setParameters({
       tessedit_pageseg_mode: '6' as any,

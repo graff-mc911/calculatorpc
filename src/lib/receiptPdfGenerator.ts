@@ -1,3 +1,4 @@
+import { signedFileUrl } from './signedUrl';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 
@@ -451,7 +452,7 @@ export async function downloadReceiptPDF(receipt: ReceiptPdfData): Promise<void>
     const pageW = 210;
     const pageH = 297;
 
-    const dataUrl = await loadImageAsDataUrl(receipt.file_url!);
+    const dataUrl = await loadImageAsDataUrl(await signedFileUrl(receipt.file_url!));
     const img = new Image();
     await new Promise<void>((resolve, reject) => { img.onload = () => resolve(); img.onerror = reject; img.src = dataUrl; });
 

@@ -51,3 +51,4 @@ jobs:
           node e2e/finance-flow.mjs http://localhost:4173
           node e2e/documents-flow.mjs http://localhost:4173
           node e2e/share-flow.mjs http://localhost:4173
+          node e2e/security-flow.mjs http://localhost:4173

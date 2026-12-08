@@ -26,11 +26,11 @@ async function scan(existing) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   const errors = [];
-  // the on-device OCR worker is loaded from a CDN that this test blocks on purpose
-  page.on('pageerror', (e) => { if (!/tesseract/i.test(e.message)) errors.push(e.message); });
+  // on-device OCR language data comes from a CDN that this test blocks on purpose
+  page.on('pageerror', (e) => errors.push(e.message));
   page.on('dialog', (d) => d.accept());
   // on-device OCR downloads language data from a CDN; keep the test offline and deterministic
-  await page.route(/tesseract|traineddata|jsdelivr|unpkg/, (r) => r.abort());
+  await page.route(/traineddata|jsdelivr|unpkg/, (r) => r.abort());
   const calls = [];
   const bodies = [];
   await installSupabaseMock(page, {
