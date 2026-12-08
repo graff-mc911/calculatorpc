@@ -76,6 +76,7 @@ import { translateUnit } from '../lib/languages';
 import { supabase } from '../lib/supabase';
 import { withoutTrashed } from '../lib/clientsApi';
 import { ObjectWorkflowCard } from '../features/objects/ObjectWorkflowCard';
+import { ShareButton } from '../components/share/ShareButton';
 
 type Sheet = null | 'work' | 'expense' | 'prepayment' | 'pdf' | 'menu' | 'linkInvoice';
 
@@ -1603,6 +1604,17 @@ export default function ProjectDetail() {
                   >
                     Акт виконаних робіт
                   </Button>
+                  <ShareButton
+                    className="w-full min-h-[48px] rounded-xl flex items-center justify-center gap-2 font-medium border-0"
+                    style={{ background: 'var(--cpc-bg)', color: 'var(--cpc-text)' }}
+                    label="Поділитися актом"
+                    make={async () => {
+                      if (!bundle) throw new Error('NO_PROJECT');
+                      const { buildActPdf } = await import('../lib/projectDocs');
+                      const act = await buildActPdf(bundle, await loadCompany());
+                      return { blob: act.blob, fileName: act.fileName, title: `Акт: ${bundle.project.name}` };
+                    }}
+                  />
                   <Button
                     className="w-full min-h-[48px]"
                     style={{ background: 'var(--cpc-bg)', color: 'var(--cpc-text)' }}

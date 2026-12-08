@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useMoneySummary } from './useMoneySummary';
 import { saveFile } from '../../lib/saveFile';
+import { ShareButton } from '../../components/share/ShareButton';
 import { formatCents } from '../../core/money';
 import { incomeTaxReserve, monthlySeries, periodOf, summarize } from '../../core/finance/ledger';
 import { EXPENSE_CATEGORY_LABELS_UK, type ExpenseCategory } from '../../lib/expenseCategories';
@@ -237,6 +238,16 @@ export default function FinanceHome() {
             </button>
           ))}
         </div>
+        <ShareButton
+          className="m-btn m-btn--accent !min-h-[44px] !text-[14px] mt-2"
+          label="Поділитися звітом (PDF)"
+          disabled={isLoading}
+          make={async () => {
+            const { financeReportPdf } = await import('../../lib/financeExport');
+            const f = await financeReportPdf({ entries, period, periodLabel: label, summary: sum, catLabel });
+            return { ...f, title: `Фінансовий звіт: ${label}` };
+          }}
+        />
       </div>
 
       {(merged.length > 0 || possible.length > 0) && (

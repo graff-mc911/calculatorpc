@@ -25,7 +25,8 @@ import { formatCents, toCents } from '../../core/money';
 import { askAi, fileToDataUrl, AiError, type AiResult } from '../ai/aiClient';
 import { useVoiceInput } from './useVoiceInput';
 import { buildEstimatePdf, type EstimateCompany } from './estimatePdf';
-import { shareOrDownloadPdf } from '../../lib/shareInvoice';
+import { shareFile } from '../../lib/share';
+import { saveFile } from '../../lib/saveFile';
 import { addWorkItem, listProjects, type Project } from '../../lib/projectsApi';
 import { unitToStorage } from '../../lib/calcTemplates';
 import { supabase } from '../../lib/supabase';
@@ -245,15 +246,11 @@ export default function CalculatorPage() {
       const blob = await buildEstimatePdf(result, { company: await company() });
       const fileName = `koshtorys-${result.workType}-${new Date().toISOString().slice(0, 10)}.pdf`;
       if (share) {
-        const how = await shareOrDownloadPdf({ blob, fileName, title: 'Кошторис MAISTRO' });
-        if (how === 'downloaded') showSuccess('Поширення недоступне — файл завантажено');
+        const how = await shareFile({ blob, fileName, title: 'Кошторис MAISTRO' });
+        if (how === 'downloaded') showSuccess('Поширення недоступне — файл збережено на пристрій');
+        if (how === 'shared') showSuccess('Надіслано');
       } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        saveFile(blob, fileName);
       }
     } catch {
       showError('Не вдалося створити PDF');

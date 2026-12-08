@@ -42,15 +42,15 @@ const grab = async (click) => {
 
 await page.goto(`${base}/finance`, { waitUntil: 'networkidle' });
 const report = page.getByLabel('Звіт за період');
-const pdf = await grab(() => report.getByRole('button', { name: 'PDF' }).click());
+const pdf = await grab(() => report.getByRole('button', { name: 'PDF', exact: true }).click());
 check(/^maistro-finance-\d{4}-\d{2}-01_\d{4}-\d{2}-\d{2}\.pdf$/.test(pdf.name) && pdf.bytes.subarray(0, 5).toString() === '%PDF-', 'finance report PDF for the period');
-const xlsx = await grab(() => report.getByRole('button', { name: 'Excel' }).click());
+const xlsx = await grab(() => report.getByRole('button', { name: 'Excel', exact: true }).click());
 const xz = unzipSync(new Uint8Array(xlsx.bytes));
 check(xlsx.name.endsWith('.xlsx') && !!xz['xl/workbook.xml'], 'finance report Excel is a valid workbook package');
 const wbXml = strFromU8(xz['xl/workbook.xml']);
 check(wbXml.includes('Підсумок') && wbXml.includes('Записи'), 'Excel has summary and entries sheets');
 check(strFromU8(xz['xl/worksheets/sheet3.xml']).includes('<v>200</v>') && strFromU8(xz['xl/worksheets/sheet3.xml']).includes('<v>-48.9</v>'), 'entries sheet has advance and object expense as numbers');
-const csv = await grab(() => report.getByRole('button', { name: 'CSV' }).click());
+const csv = await grab(() => report.getByRole('button', { name: 'CSV', exact: true }).click());
 const csvText = csv.bytes.toString('utf8');
 check(csvText.startsWith('﻿Дата;Тип;Джерело') && csvText.includes(';-48,9'), 'CSV with BOM, «;» and decimal comma');
 

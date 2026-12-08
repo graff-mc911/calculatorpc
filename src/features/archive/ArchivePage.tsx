@@ -15,6 +15,7 @@ import {
   type TrashItem,
 } from '../../lib/archiveApi';
 import { buildBackupZip } from '../../core/export/backupZip';
+import { saveFile } from '../../lib/saveFile';
 
 type Tab = 'trash' | 'history' | 'backup';
 const TABS: Array<{ id: Tab; label: string }> = [
@@ -26,16 +27,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-function downloadBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
+const downloadBlob = saveFile;
 
 /** Private archive: trash with restore / permanent delete, activity history, full ZIP backup. */
 export default function ArchivePage() {
