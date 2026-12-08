@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowDownCircle,
   ArrowUpCircle,
   Banknote,
+  ChevronLeft,
   ChevronRight,
   FileText,
   Receipt,
@@ -11,30 +13,63 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { formatEur, useMoneySummary } from './useMoneySummary';
+import { useMoneySummary } from './useMoneySummary';
+import { formatCents } from '../../core/money';
+import { incomeTaxReserve, monthlySeries, periodOf, summarize } from '../../core/finance/ledger';
+import { EXPENSE_CATEGORY_LABELS_UK, type ExpenseCategory } from '../../lib/expenseCategories';
 
-type Period = 'month' | 'year';
+type PeriodKind = 'month' | 'quarter' | 'year';
 
 const MONTH_SHORT = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'];
+const MONTH_FULL = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень'];
+const TAX_KEY = 'maistro-income-tax-rate';
 
-/** Finance section hub: period totals, month chart, entry points to legacy money pages. */
+const eur = (c: number) => formatCents(c, 'EUR');
+const catLabel = (c: string) => EXPENSE_CATEGORY_LABELS_UK[c as ExpenseCategory] ?? 'Інше';
+
+function readRate(): number {
+  const n = Number(localStorage.getItem(TAX_KEY));
+  return Number.isFinite(n) && n > 0 && n <= 60 ? n : 0;
+}
+
+/** Finance: period totals in exact cents, VAT and tax reserve, charts, duplicate notes. */
 export default function FinanceHome() {
   const navigate = useNavigate();
-  const [period, setPeriod] = useState<Period>('month');
-  const { money, unpaidTotal, isLoading } = useMoneySummary();
   const now = new Date();
-  const m = now.getMonth();
+  const [kind, setKind] = useState<PeriodKind>('month');
+  const [year, setYear] = useState(now.getFullYear());
+  const [index, setIndex] = useState(now.getMonth()); // month 0–11 or quarter 0–3
+  const [rate, setRate] = useState<number>(readRate);
+  const { entries, notes, unpaidTotal, unpaidCount, missingSources, isLoading } = useMoneySummary(now);
 
-  const income = period === 'month' ? money.months[m]?.income ?? 0 : money.received;
-  const expenses = period === 'month' ? money.months[m]?.expenses ?? 0 : money.spent;
-  const net = income - expenses;
+  const period = periodOf(kind, year, index);
+  const sum = useMemo(() => summarize(entries, period), [entries, period.from, period.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  const series = useMemo(() => monthlySeries(entries, year), [entries, year]);
+  const reserve = incomeTaxReserve(sum, rate);
+  const maxBar = Math.max(1, ...series.map((x) => Math.max(x.incomeCents, x.expenseCents)));
+  const maxCat = Math.max(1, ...sum.byCategory.map((c) => c.cents));
+  const merged = notes.filter((n) => n.type === 'merged');
+  const possible = notes.filter((n) => n.type === 'possible_duplicate');
 
-  const shown = money.months.slice(0, m + 1);
-  const maxBar = Math.max(1, ...shown.map((x) => Math.max(x.income, x.expenses)));
+  const label =
+    kind === 'year' ? `${year} рік` : kind === 'quarter' ? `${index + 1} квартал ${year}` : `${MONTH_FULL[index]} ${year}`;
+
+  const changeKind = (k: PeriodKind) => {
+    setKind(k);
+    setYear(now.getFullYear());
+    setIndex(k === 'quarter' ? Math.floor(now.getMonth() / 3) : now.getMonth());
+  };
+  const shift = (d: number) => {
+    if (kind === 'year') return setYear((y) => y + d);
+    const size = kind === 'quarter' ? 4 : 12;
+    const total = year * size + index + d;
+    setYear(Math.floor(total / size));
+    setIndex(((total % size) + size) % size);
+  };
 
   const links: Array<{ label: string; hint?: string; path: string; Icon: LucideIcon }> = [
     { label: 'Рахунки', path: '/invoices', Icon: FileText },
-    { label: 'Неоплачені рахунки', hint: formatEur(unpaidTotal), path: '/invoices?status=unpaid', Icon: Banknote },
+    { label: 'Неоплачені рахунки', hint: unpaidCount ? `${unpaidCount} · ${eur(Math.round(unpaidTotal * 100))}` : undefined, path: '/invoices?status=unpaid', Icon: Banknote },
     { label: 'Платежі', path: '/payments', Icon: Wallet },
     { label: 'Витрати', path: '/expenses', Icon: ArrowDownCircle },
     { label: 'Чеки', path: '/receipts', Icon: Receipt },
@@ -48,88 +83,156 @@ export default function FinanceHome() {
       </h1>
 
       <div className="m-hero text-center">
-        <small className="cpc-card-label">Чистий заробіток</small>
-        <b
-          className="block text-[36px] leading-tight font-bold tabular-nums"
-          style={{ color: net >= 0 ? 'var(--m-success)' : 'var(--m-danger)' }}
-        >
-          {isLoading ? '…' : formatEur(net)}
-        </b>
-        <span className="cpc-muted text-[12px]">
-          {period === 'month' ? `${MONTH_SHORT[m]} ${now.getFullYear()}` : `${now.getFullYear()} рік`}
-        </span>
-
-        <div className="grid grid-cols-2 gap-1 mt-3 p-1 rounded-xl" style={{ background: 'var(--m-bg)' }}>
-          {(['month', 'year'] as Period[]).map((p) => (
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl mb-3" style={{ background: 'var(--m-bg)' }} role="tablist">
+          {(['month', 'quarter', 'year'] as PeriodKind[]).map((p) => (
             <button
               key={p}
               type="button"
-              onClick={() => setPeriod(p)}
+              role="tab"
+              onClick={() => changeKind(p)}
               className="min-h-[40px] rounded-lg text-[14px] font-semibold border-0 cursor-pointer"
-              style={
-                period === p
-                  ? { background: 'var(--m-accent)', color: 'var(--m-on-accent)' }
-                  : { background: 'transparent', color: 'var(--m-muted)' }
-              }
-              aria-pressed={period === p}
+              style={kind === p ? { background: 'var(--m-accent)', color: 'var(--m-on-accent)' } : { background: 'transparent', color: 'var(--m-muted)' }}
+              aria-selected={kind === p}
             >
-              {p === 'month' ? 'Місяць' : 'Рік'}
+              {p === 'month' ? 'Місяць' : p === 'quarter' ? 'Квартал' : 'Рік'}
             </button>
           ))}
         </div>
+        <div className="flex items-center justify-between">
+          <button type="button" className="w-10 h-10 flex items-center justify-center rounded-lg border-0 cursor-pointer" style={{ background: 'var(--m-bg)', color: 'var(--m-text)' }} onClick={() => shift(-1)} aria-label="Попередній період">
+            <ChevronLeft size={18} />
+          </button>
+          <span className="cpc-muted text-[13px]" aria-live="polite">{label}</span>
+          <button type="button" className="w-10 h-10 flex items-center justify-center rounded-lg border-0 cursor-pointer" style={{ background: 'var(--m-bg)', color: 'var(--m-text)' }} onClick={() => shift(1)} aria-label="Наступний період">
+            <ChevronRight size={18} />
+          </button>
+        </div>
+        <small className="cpc-card-label block mt-2">Чистий заробіток</small>
+        <b
+          className="block text-[34px] leading-tight font-bold tabular-nums"
+          style={{ color: sum.netCents >= 0 ? 'var(--m-success)' : 'var(--m-danger)' }}
+          data-testid="net"
+        >
+          {isLoading ? '…' : eur(sum.netCents)}
+        </b>
       </div>
+
+      {missingSources.length > 0 && (
+        <p className="cpc-muted text-[12px]">Не вдалося прочитати: {missingSources.join(', ')} — ці суми не враховано.</p>
+      )}
 
       <div className="m-group">
         <div className="m-row" style={{ cursor: 'default' }}>
           <ArrowUpCircle size={22} style={{ color: 'var(--m-success)' }} />
           <span className="flex-1">Отримано</span>
-          <b className="tabular-nums">{formatEur(income)}</b>
+          <b className="tabular-nums" data-testid="income">{eur(sum.incomeCents)}</b>
         </div>
         <div className="m-row" style={{ cursor: 'default' }}>
           <ArrowDownCircle size={22} style={{ color: 'var(--m-danger)' }} />
           <span className="flex-1">Витрати</span>
-          <b className="tabular-nums">{formatEur(expenses)}</b>
+          <b className="tabular-nums" data-testid="expenses">{eur(sum.expenseCents)}</b>
         </div>
       </div>
 
+      <div className="cpc-card flex flex-col gap-1.5 text-[14px]" aria-label="Податки">
+        <b className="text-[15px]" style={{ color: 'var(--m-text)' }}>Податки (оцінка)</b>
+        <div className="flex justify-between"><span className="cpc-muted">ПДВ у ваших рахунках</span><span className="tabular-nums">{eur(sum.vatOutCents)}</span></div>
+        <div className="flex justify-between"><span className="cpc-muted">ПДВ у витратах</span><span className="tabular-nums">{eur(sum.vatInCents)}</span></div>
+        <div className="flex justify-between font-semibold">
+          <span>{sum.vatBalanceCents >= 0 ? 'ПДВ до сплати' : 'ПДВ до повернення'}</span>
+          <span className="tabular-nums" data-testid="vat-balance">{eur(Math.abs(sum.vatBalanceCents))}</span>
+        </div>
+        <label className="flex items-center justify-between gap-2 mt-1">
+          <span className="cpc-muted">Ставка податку на прибуток, %</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            max={60}
+            step={0.5}
+            value={rate || ''}
+            placeholder="0"
+            className="m-input !w-24 !min-h-[40px] text-right"
+            aria-label="Ставка податку на прибуток"
+            onChange={(e) => {
+              const v = Math.min(60, Math.max(0, Number(e.target.value) || 0));
+              setRate(v);
+              localStorage.setItem(TAX_KEY, String(v));
+            }}
+          />
+        </label>
+        {rate > 0 && (
+          <div className="flex justify-between font-semibold">
+            <span>Відкласти на податок</span>
+            <span className="tabular-nums" data-testid="tax-reserve">{eur(reserve)}</span>
+          </div>
+        )}
+        <p className="cpc-muted text-[11px]">
+          Розрахунок за даними застосунку, без пільг і особливих режимів. Остаточну суму перевірте з бухгалтером.
+        </p>
+      </div>
+
+      {sum.byCategory.length > 0 && (
+        <div className="cpc-card" aria-label="Витрати за категоріями">
+          <b className="text-[15px]" style={{ color: 'var(--m-text)' }}>Витрати за категоріями</b>
+          <div className="flex flex-col gap-2 mt-2">
+            {sum.byCategory.map((c) => (
+              <div key={c.category} className="text-[13px]">
+                <div className="flex justify-between"><span>{catLabel(c.category)}</span><span className="tabular-nums">{eur(c.cents)}</span></div>
+                <div className="h-2 rounded mt-1" style={{ background: 'var(--m-bg)' }}>
+                  <div className="h-2 rounded" style={{ width: `${(c.cents / maxCat) * 100}%`, background: 'var(--m-accent)' }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="m-hero">
-        <b className="text-[14px] font-semibold" style={{ color: 'var(--m-text)' }}>
-          Динаміка {now.getFullYear()}
-        </b>
-        <div className="flex items-end gap-1.5 h-32 mt-3" role="img" aria-label="Дохід і витрати за місяцями">
-          {shown.map((x, i) => (
+        <b className="text-[14px] font-semibold" style={{ color: 'var(--m-text)' }}>Динаміка {year}</b>
+        <div className="flex items-end gap-1.5 h-32 mt-3" role="img" aria-label={`Дохід і витрати за місяцями ${year}`}>
+          {series.map((x, i) => (
             <div key={i} className="flex-1 flex flex-col items-center gap-1 min-w-0">
               <div className="w-full flex items-end gap-[2px] h-24">
-                <div
-                  className="flex-1 rounded-t"
-                  style={{ height: `${(x.income / maxBar) * 100}%`, background: 'var(--m-success)' }}
-                  title={`Дохід ${formatEur(x.income)}`}
-                />
-                <div
-                  className="flex-1 rounded-t"
-                  style={{ height: `${(x.expenses / maxBar) * 100}%`, background: 'var(--m-danger)' }}
-                  title={`Витрати ${formatEur(x.expenses)}`}
-                />
+                <div className="flex-1 rounded-t" style={{ height: `${(x.incomeCents / maxBar) * 100}%`, background: 'var(--m-success)' }} title={`Дохід ${eur(x.incomeCents)}`} />
+                <div className="flex-1 rounded-t" style={{ height: `${(x.expenseCents / maxBar) * 100}%`, background: 'var(--m-danger)' }} title={`Витрати ${eur(x.expenseCents)}`} />
               </div>
               <span className="text-[10px] cpc-muted">{MONTH_SHORT[i]}</span>
             </div>
           ))}
         </div>
         <div className="flex gap-4 mt-2 text-[11px] cpc-muted">
-          <span className="inline-flex items-center gap-1">
-            <i className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--m-success)' }} /> Дохід
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <i className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--m-danger)' }} /> Витрати
-          </span>
+          <span className="inline-flex items-center gap-1"><i className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--m-success)' }} /> Дохід</span>
+          <span className="inline-flex items-center gap-1"><i className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--m-danger)' }} /> Витрати</span>
         </div>
       </div>
 
+      {(merged.length > 0 || possible.length > 0) && (
+        <div className="cpc-card text-[13px]" aria-label="Перевірка дублікатів">
+          <b className="flex items-center gap-1.5 text-[14px]" style={{ color: 'var(--m-text)' }}>
+            <AlertTriangle size={16} style={{ color: 'var(--m-accent)' }} /> Перевірка дублікатів
+          </b>
+          {merged.length > 0 && (
+            <p className="cpc-muted mt-1">Пораховано один раз (та сама покупка в двох місцях): {merged.length}.</p>
+          )}
+          {possible.length > 0 && (
+            <>
+              <p className="mt-1" style={{ color: 'var(--m-text)' }}>Однакова сума в той самий день — перевірте, чи це не одна покупка:</p>
+              <ul className="mt-1 space-y-0.5">
+                {possible.slice(0, 5).map((n) => (
+                  <li key={n.ids.join('-')} className="cpc-muted">{n.label} · {eur(n.cents)}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+
       <div className="m-group">
-        {links.map(({ label, hint, path, Icon }) => (
+        {links.map(({ label: l, hint, path, Icon }) => (
           <button key={path} type="button" className="m-row" onClick={() => navigate(path)}>
             <Icon size={20} style={{ color: 'var(--m-accent)' }} />
-            <span className="flex-1 text-[15px]">{label}</span>
+            <span className="flex-1 text-[15px]">{l}</span>
             {hint ? <span className="cpc-muted text-[13px] tabular-nums">{hint}</span> : null}
             <ChevronRight size={18} className="cpc-muted" />
           </button>

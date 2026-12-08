@@ -1,6 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
-import { computeHomeMoney, type MoneyTotals } from '../../lib/homeMoney';
+import type { MoneyTotals } from '../../lib/homeMoney';
+import {
+  buildLedger,
+  monthlySeries,
+  outstandingInvoices,
+  periodOf,
+  summarize,
+  type LedgerEntry,
+  type LedgerNote,
+  type LedgerSources,
+} from '../../core/finance/ledger';
 
 type InvoiceRow = {
   id: string;
@@ -26,15 +36,55 @@ export type MoneySummary = {
   invoices: InvoiceRow[];
   /** Invoices the user issued (not uploaded supplier invoices). */
   incomeInvoices: InvoiceRow[];
+  /** Current calendar year, in euros (derived from exact cents). */
   money: MoneyTotals;
-  /** Issued but not paid yet (draft + sent), gross. */
+  /** Issued, not fully paid (gross minus recorded payments), euros. Drafts excluded. */
   unpaidTotal: number;
+  unpaidCount: number;
+  entries: LedgerEntry[];
+  notes: LedgerNote[];
+  /** Tables that could not be read (e.g. not created yet) — their money is not in the totals. */
+  missingSources: string[];
   isLoading: boolean;
 };
 
+type Row = Record<string, unknown>;
+const SOURCES: Array<[keyof LedgerSources, string, string]> = [
+  ['invoices', 'invoices', '*, clients(name)'],
+  ['invoicePayments', 'invoice_payments', '*'],
+  ['prepayments', 'project_prepayments', '*'],
+  ['expenseDocuments', 'expense_documents', '*'],
+  ['receipts', 'receipts', '*'],
+  ['projectExpenses', 'project_expenses', '*'],
+];
+
+async function fetchAll(): Promise<{ sources: LedgerSources; missing: string[] }> {
+  const results = await Promise.all(
+    SOURCES.map(async ([key, table, select]) => {
+      const rows: Row[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from(table).select(select).range(from, from + 999);
+        if (error) return { key, table, rows: null };
+        rows.push(...((data || []) as unknown as Row[]));
+        if (!data || data.length < 1000) break;
+      }
+      return { key, table, rows };
+    })
+  );
+  const sources: LedgerSources = {};
+  const missing: string[] = [];
+  for (const r of results) {
+    if (r.rows) sources[r.key] = r.rows;
+    else missing.push(r.table);
+  }
+  return { sources, missing };
+}
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+
 /**
- * Single source for the money numbers shown on Home and Finance.
- * Shares react-query cache keys with the legacy pages, so no extra requests.
+ * Single source for the money numbers shown on Home and Finance: one ledger built from
+ * invoices, payments, advances, scanned documents, receipts and object expenses (see core/finance/ledger).
  */
 export function useMoneySummary(now: Date = new Date()): MoneySummary {
   const { data: session } = useQuery({
@@ -46,67 +96,44 @@ export function useMoneySummary(now: Date = new Date()): MoneySummary {
   });
   const userId = session?.user?.id;
 
-  const invoicesQ = useQuery({
-    queryKey: ['invoices', userId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('invoices')
-        .select('*, clients(name)')
-        .eq('user_id', userId || '')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return (data || []) as InvoiceRow[];
-    },
+  const q = useQuery({
+    queryKey: ['finance-ledger', userId],
+    queryFn: fetchAll,
     enabled: !!userId,
+    // money changes on many screens; always refresh when Home/Finance opens
+    staleTime: 0,
   });
 
-  const expensesQ = useQuery({
-    queryKey: ['expense_documents', userId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('expense_documents')
-        .select('*')
-        .eq('user_id', userId || '');
-      if (error) throw error;
-      return data || [];
-    },
-    enabled: !!userId,
-  });
-
-  const invoices = invoicesQ.data || [];
-  const expenseDocuments = expensesQ.data || [];
-
+  const sources = q.data?.sources ?? {};
+  const invoices = (sources.invoices ?? []) as InvoiceRow[];
   const isUploaded = (inv: InvoiceRow) => inv.source === 'uploaded' || !!inv.uploaded_pdf_url;
-  const uploadedInvoices = invoices.filter(isUploaded);
-  const incomeInvoices = invoices.filter((inv) => !isUploaded(inv));
+  const incomeInvoices = invoices
+    .filter((inv) => !isUploaded(inv) && !inv.deleted_at)
+    .sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')));
 
-  // A supplier invoice already linked to an expense document must not be counted twice.
-  const expenseInvoiceIds = new Set(
-    expenseDocuments
-      .map((exp: { invoice_id?: string | null }) => exp.invoice_id)
-      .filter((id): id is string => !!id),
-  );
-  const uploadedExpenses = uploadedInvoices
-    .filter((inv) => !expenseInvoiceIds.has(inv.id))
-    .map((inv) => ({
-      total_amount: Number(inv.uploaded_amount ?? inv.total_gross ?? inv.total_net ?? 0),
-      document_date: inv.date || inv.created_at,
-      created_at: inv.created_at,
-    }));
-
-  const money = computeHomeMoney(incomeInvoices, [...expenseDocuments, ...uploadedExpenses], now);
-
-  const unpaidTotal = incomeInvoices
-    .filter((inv) => inv.status === 'sent' || inv.status === 'draft')
-    .reduce((sum, inv) => sum + Number(inv.total_gross || 0), 0);
+  const { entries, notes } = buildLedger(sources);
+  const year = now.getFullYear();
+  const yearSum = summarize(entries, periodOf('year', year));
+  const series = monthlySeries(entries, year);
+  const money: MoneyTotals = {
+    received: yearSum.incomeCents / 100,
+    spent: yearSum.expenseCents / 100,
+    profit: yearSum.netCents / 100,
+    months: series.map((m, i) => ({ month: MONTH_NAMES[i], income: m.incomeCents / 100, expenses: m.expenseCents / 100 })),
+  };
+  const out = outstandingInvoices(invoices as Row[], (sources.invoicePayments ?? []) as Row[]);
 
   return {
     userId,
     invoices,
     incomeInvoices,
     money,
-    unpaidTotal,
-    isLoading: invoicesQ.isLoading || expensesQ.isLoading,
+    unpaidTotal: out.cents / 100,
+    unpaidCount: out.count,
+    entries,
+    notes,
+    missingSources: q.data?.missing ?? [],
+    isLoading: q.isLoading,
   };
 }
 

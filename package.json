@@ -11,7 +11,7 @@
     "test": "node scripts/run-verify.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "screens": "node e2e/screens.mjs http://localhost:4173 e2e-screens",
-    "e2e": "node e2e/auth-flow.mjs http://localhost:4173 && node e2e/calculator-flow.mjs http://localhost:4173 && node e2e/photo-flow.mjs http://localhost:4173 && node e2e/objects-flow.mjs http://localhost:4173 && node e2e/archive-flow.mjs http://localhost:4173 && node e2e/receipt-flow.mjs http://localhost:4173",
+    "e2e": "node e2e/auth-flow.mjs http://localhost:4173 && node e2e/calculator-flow.mjs http://localhost:4173 && node e2e/photo-flow.mjs http://localhost:4173 && node e2e/objects-flow.mjs http://localhost:4173 && node e2e/archive-flow.mjs http://localhost:4173 && node e2e/receipt-flow.mjs http://localhost:4173 && node e2e/finance-flow.mjs http://localhost:4173",
     "test:db": "bash db-test/run.sh"
   },
   "dependencies": {
