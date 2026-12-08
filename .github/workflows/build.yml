@@ -53,3 +53,4 @@ jobs:
           node e2e/share-flow.mjs http://localhost:4173
           node e2e/security-flow.mjs http://localhost:4173
           node e2e/billing-flow.mjs http://localhost:4173
+          node e2e/i18n-flow.mjs http://localhost:4173

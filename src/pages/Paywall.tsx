@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Crown, Loader2 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
-import { billingErrorText, canStartCheckout, hasProAccess, planLabel } from '../core/billing/access';
+import { billingErrorKey, canStartCheckout, hasProAccess, planLabelKey } from '../core/billing/access';
+import { useLanguage } from '../contexts/LanguageContext';
 
 type Subscription = {
   status: string | null;
@@ -15,18 +16,7 @@ type Subscription = {
   stripe_customer_id?: string | null;
 };
 
-const FEATURES = [
-  'Калькулятор робіт і матеріалів з AI',
-  "Об'єкти, клієнти, календар",
-  'Розпізнавання чеків без дублікатів',
-  'Фінанси: дохід, витрати, ПДВ, податки',
-  'Рахунки, акти, звіти PDF / Excel / ZIP',
-  'Фото з розміткою та схемами',
-  'Архів і резервна копія',
-  'Синхронізація між пристроями',
-];
-
-const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleDateString('uk-UA') : null);
+const FEATURES = ['payF1', 'payF2', 'payF3', 'payF4', 'payF5', 'payF6', 'payF7', 'payF8'];
 
 async function callBilling(fn: 'create-checkout-session' | 'billing-portal', body: object): Promise<string> {
   const { data } = await supabase.auth.getSession();
@@ -43,6 +33,8 @@ async function callBilling(fn: 'create-checkout-session' | 'billing-portal', bod
 
 export const Paywall: React.FC = () => {
   const navigate = useNavigate();
+  const { t, locale } = useLanguage();
+  const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleDateString(locale) : '');
   const [params] = useSearchParams();
   const returned = params.get('billing');
   const [busy, setBusy] = React.useState<'checkout' | 'portal' | null>(null);
@@ -83,7 +75,7 @@ export const Paywall: React.FC = () => {
     } catch (e) {
       const code = e instanceof Error ? e.message : '';
       if (code === 'unauthorized') navigate('/login');
-      setError(billingErrorText(code));
+      setError(t(billingErrorKey(code)));
       setBusy(null);
     }
   };
@@ -96,7 +88,7 @@ export const Paywall: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          aria-label="Назад"
+          aria-label={t('back')}
           className="w-11 h-11 flex items-center justify-center rounded-xl border-0 cursor-pointer"
           style={{ background: 'var(--m-card)', color: 'var(--m-text)' }}
         >
@@ -109,65 +101,65 @@ export const Paywall: React.FC = () => {
 
       {returned === 'success' && (
         <div role="status" className="rounded-2xl p-4 text-[14px]" style={{ ...card, borderColor: 'var(--m-success)', color: 'var(--m-text)' }}>
-          {paying ? 'Оплату підтверджено. Дякуємо!' : 'Оплату прийнято. Підтверджуємо підписку…'}
+          {paying ? t('paySuccessOk') : t('paySuccessWait')}
         </div>
       )}
       {returned === 'cancelled' && (
         <div role="status" className="rounded-2xl p-4 text-[14px] cpc-muted" style={card}>
-          Оплату скасовано — з вас нічого не списано.
+          {t('payCancelled')}
         </div>
       )}
 
-      <section className="rounded-2xl p-5" style={{ ...card, borderColor: 'var(--m-accent)' }} aria-label="Тариф">
+      <section className="rounded-2xl p-5" style={{ ...card, borderColor: 'var(--m-accent)' }} aria-label={t('payPlanLabel')}>
         <div className="flex items-center gap-3 mb-3">
           <Crown size={26} style={{ color: 'var(--m-accent)' }} />
           <div>
             <b className="block text-[16px]" style={{ color: 'var(--m-text)' }}>MAISTRO PRO</b>
-            <span className="text-[13px] cpc-muted">Усе для роботи майстра в одному застосунку</span>
+            <span className="text-[13px] cpc-muted">{t('payTagline')}</span>
           </div>
         </div>
         <p className="text-[34px] font-bold leading-none mb-1" style={{ color: 'var(--m-text)' }} data-testid="price">
-          10 €<span className="text-[16px] font-normal cpc-muted"> / місяць</span>
+          10 €<span className="text-[16px] font-normal cpc-muted"> {t('payPerMonth')}</span>
         </p>
-        <p className="text-[12px] cpc-muted mb-4">Скасувати можна будь-коли. Оплата через Stripe.</p>
+        <p className="text-[12px] cpc-muted mb-4">{t('payCancelAnytime')}</p>
         <ul className="flex flex-col gap-2 mb-5">
           {FEATURES.map((f) => (
             <li key={f} className="flex items-center gap-2 text-[14px]" style={{ color: 'var(--m-text)' }}>
-              <Check size={16} style={{ color: 'var(--m-success)' }} /> {f}
+              <Check size={16} style={{ color: 'var(--m-success)' }} /> {t(f)}
             </li>
           ))}
         </ul>
 
         {isLoading ? (
           <p className="flex items-center gap-2 text-[14px] cpc-muted">
-            <Loader2 size={16} className="animate-spin" /> Перевіряємо підписку…
+            <Loader2 size={16} className="animate-spin" /> {t('payChecking')}
           </p>
         ) : paying ? (
           <div className="flex flex-col gap-2" data-testid="sub-status">
             <p className="text-[14px]" style={{ color: 'var(--m-text)' }}>
-              <b style={{ color: 'var(--m-success)' }}>Підписка активна</b> · {planLabel(sub?.plan)}
+              <b style={{ color: 'var(--m-success)' }}>{t('payActive')}</b> · {t(planLabelKey(sub?.plan))}
             </p>
             {sub?.status === 'past_due' && (
-              <p className="text-[13px]" style={{ color: 'var(--m-danger)' }}>Не вдалося списати оплату — оновіть картку.</p>
+              <p className="text-[13px]" style={{ color: 'var(--m-danger)' }}>{t('payPastDue')}</p>
             )}
             {sub?.current_period_end && (
               <p className="text-[13px] cpc-muted">
-                {sub.cancel_at_period_end ? 'Діє до' : 'Наступна оплата'} {fmtDate(sub.current_period_end)}
+                {t(sub.cancel_at_period_end ? 'payValidUntil' : 'payNext', { date: fmtDate(sub.current_period_end) })}
               </p>
             )}
             <button type="button" className="m-btn" disabled={busy !== null} onClick={() => go('portal')}>
-              {busy === 'portal' && <Loader2 size={16} className="animate-spin" />} Керувати підпискою
+              {busy === 'portal' && <Loader2 size={16} className="animate-spin" />} {t('payManage')}
             </button>
           </div>
         ) : (
           <div className="flex flex-col gap-2" data-testid="sub-status">
             {inAppTrial && (
               <p className="text-[13px] cpc-muted">
-                Пробний період до {fmtDate(sub?.trial_end)}. Якщо оформите зараз — перша оплата після його завершення.
+                {t('payTrialNote', { date: fmtDate(sub?.trial_end) })}
               </p>
             )}
             {!access && sub?.status && sub.status !== 'incomplete' && (
-              <p className="text-[13px] cpc-muted">Доступ PRO неактивний.</p>
+              <p className="text-[13px] cpc-muted">{t('payInactive')}</p>
             )}
             <button
               type="button"
@@ -175,11 +167,11 @@ export const Paywall: React.FC = () => {
               disabled={busy !== null || !mayCheckout}
               onClick={() => go('checkout')}
             >
-              {busy === 'checkout' && <Loader2 size={16} className="animate-spin" />} Оформити PRO за 10 €/міс
+              {busy === 'checkout' && <Loader2 size={16} className="animate-spin" />} {t('payCta')}
             </button>
             {sub?.stripe_customer_id && (
               <button type="button" className="m-btn" disabled={busy !== null} onClick={() => go('portal')}>
-                Рахунки та картка
+                {t('payBilling')}
               </button>
             )}
           </div>

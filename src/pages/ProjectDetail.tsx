@@ -636,13 +636,13 @@ export default function ProjectDetail() {
       const docs = await import('../lib/projectDocs');
       const { saveFile } = await import('../lib/saveFile');
       if (kind === 'act') {
-        const act = await docs.buildActPdf(bundle, company);
+        const act = await docs.buildActPdf(bundle, company, { lang: language });
         saveFile(act.blob, act.fileName);
         return 'Акт завантажено';
       }
       const { generateProjectEstimatePdf } = await import('../lib/projectPdf');
       const est = await generateProjectEstimatePdf({ ...bundle, company, mode: 'client', labels: pdfLabels() });
-      const pkg = await docs.buildObjectPackage(bundle, company, est.output('blob'));
+      const pkg = await docs.buildObjectPackage(bundle, company, est.output('blob'), undefined, language);
       saveFile(pkg.blob, pkg.fileName);
       return pkg.skipped.length ? `Пакет завантажено (не включено: ${pkg.skipped.length})` : 'Пакет документів завантажено';
     },
@@ -1611,7 +1611,7 @@ export default function ProjectDetail() {
                     make={async () => {
                       if (!bundle) throw new Error('NO_PROJECT');
                       const { buildActPdf } = await import('../lib/projectDocs');
-                      const act = await buildActPdf(bundle, await loadCompany());
+                      const act = await buildActPdf(bundle, await loadCompany(), { lang: language });
                       return { blob: act.blob, fileName: act.fileName, title: `Акт: ${bundle.project.name}` };
                     }}
                   />

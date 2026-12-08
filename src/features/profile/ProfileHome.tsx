@@ -28,17 +28,17 @@ import { checkIsAppOwner } from '../../lib/ownerAccess';
 import { getThemePref, setThemePref, type ThemePref } from '../../lib/theme';
 import { hasProAccess } from '../../core/billing/access';
 
-const THEMES: Array<{ id: ThemePref; label: string; Icon: LucideIcon }> = [
-  { id: 'dark', label: 'Темна', Icon: Moon },
-  { id: 'light', label: 'Світла', Icon: Sun },
-  { id: 'system', label: 'Авто', Icon: SunMoon },
+const THEMES: Array<{ id: ThemePref; labelKey: string; Icon: LucideIcon }> = [
+  { id: 'dark', labelKey: 'themeDark', Icon: Moon },
+  { id: 'light', labelKey: 'themeLight', Icon: Sun },
+  { id: 'system', labelKey: 'themeAuto', Icon: SunMoon },
 ];
 
 
 /** Profile section hub: identity, company, language, theme, subscription, legal, logout. */
 export default function ProfileHome() {
   const navigate = useNavigate();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [theme, setTheme] = useState<ThemePref>(getThemePref());
   const [isOwner, setIsOwner] = useState(false);
 
@@ -98,27 +98,27 @@ export default function ProfileHome() {
   };
 
   const rows: Array<{ label: string; value?: string; path: string; Icon: LucideIcon }> = [
-    { label: 'Особисті дані', path: '/profile/personal', Icon: UserRound },
-    { label: 'Компанія та реквізити', value: company?.company_name || undefined, path: '/settings', Icon: Building2 },
-    { label: 'Безпека та вхід', path: '/profile/security', Icon: KeyRound },
-    { label: 'Клієнти', path: '/clients', Icon: Users },
-    { label: 'Архів, кошик і резервна копія', path: '/profile/archive', Icon: Archive },
-    { label: 'Мова', value: lang ? `${lang.flag} ${lang.name}` : undefined, path: '/language', Icon: Globe },
-    { label: 'Прайс-лист', path: '/prices', Icon: Tag },
-    { label: 'PDF-редактор', path: '/pdf-creator', Icon: FileText },
+    { label: t('personalData'), path: '/profile/personal', Icon: UserRound },
+    { label: t('companyDetails'), value: company?.company_name || undefined, path: '/settings', Icon: Building2 },
+    { label: t('securityLogin'), path: '/profile/security', Icon: KeyRound },
+    { label: t('clients'), path: '/clients', Icon: Users },
+    { label: t('archiveBackup'), path: '/profile/archive', Icon: Archive },
+    { label: t('language'), value: lang ? `${lang.flag} ${lang.name}` : undefined, path: '/language', Icon: Globe },
+    { label: t('priceList'), path: '/prices', Icon: Tag },
+    { label: t('pdfEditor'), path: '/pdf-creator', Icon: FileText },
   ];
   const help: Array<{ label: string; path: string; Icon: LucideIcon }> = [
-    { label: 'Зв’язатися з нами', path: '/contact', Icon: MessageCircle },
-    { label: 'Спільнота', path: '/chat', Icon: Users },
-    { label: 'Конфіденційність', path: '/privacy', Icon: Shield },
-    { label: 'Умови використання', path: '/terms', Icon: FileText },
-    ...(isOwner ? [{ label: 'Кабінет власника', path: '/owner', Icon: ShieldCheck }] : []),
+    { label: t('contactUs'), path: '/contact', Icon: MessageCircle },
+    { label: t('community'), path: '/chat', Icon: Users },
+    { label: t('privacy'), path: '/privacy', Icon: Shield },
+    { label: t('terms'), path: '/terms', Icon: FileText },
+    ...(isOwner ? [{ label: t('ownerCabinet'), path: '/owner', Icon: ShieldCheck }] : []),
   ];
 
   return (
     <div className="cpc-page flex flex-col gap-3 pb-4">
       <h1 className="text-[22px] font-bold pt-1" style={{ color: 'var(--m-text)' }}>
-        Профіль
+        {t('profileTitle')}
       </h1>
 
       <div className="m-hero flex items-center gap-3">
@@ -145,7 +145,7 @@ export default function ProfileHome() {
       >
         <Crown size={26} style={{ color: 'var(--m-accent)' }} />
         <span className="flex-1 min-w-0">
-          <span className="block text-[12px] cpc-muted">Підписка</span>
+          <span className="block text-[12px] cpc-muted">{t('subscription')}</span>
           <b className="block text-[16px]" style={{ color: 'var(--m-text)' }}>
             MAISTRO PRO
           </b>
@@ -158,7 +158,7 @@ export default function ProfileHome() {
               : { background: 'var(--m-line)', color: 'var(--m-muted)' }
           }
         >
-          {subActive ? (sub?.status === 'trialing' ? 'Пробний період' : 'Активна') : 'Не активна'}
+          {subActive ? (sub?.status === 'trialing' ? t('subTrial') : t('subActive')) : t('subInactive')}
         </span>
       </button>
 
@@ -174,9 +174,9 @@ export default function ProfileHome() {
       </div>
 
       <div className="m-hero">
-        <span className="block text-[13px] cpc-muted mb-2">Тема</span>
+        <span className="block text-[13px] cpc-muted mb-2">{t('theme')}</span>
         <div className="grid grid-cols-3 gap-1 p-1 rounded-xl" style={{ background: 'var(--m-bg)' }}>
-          {THEMES.map(({ id, label, Icon }) => (
+          {THEMES.map(({ id, labelKey, Icon }) => (
             <button
               key={id}
               type="button"
@@ -190,7 +190,7 @@ export default function ProfileHome() {
               }
             >
               <Icon size={16} />
-              {label}
+              {t(labelKey)}
             </button>
           ))}
         </div>
@@ -212,7 +212,7 @@ export default function ProfileHome() {
         className="m-row m-group justify-center font-semibold"
         style={{ color: 'var(--m-danger)' }}
       >
-        <LogOut size={18} /> Вийти
+        <LogOut size={18} /> {t('logout')}
       </button>
     </div>
   );

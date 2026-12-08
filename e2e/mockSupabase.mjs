@@ -85,12 +85,14 @@ export async function installSupabaseMock(page, opts = {}) {
   // becomes a page error, which each flow already asserts to be zero. (opts.csp === false to skip)
   if (opts.csp !== false) await enforceProductionCsp(page);
   await page.addInitScript(
-    ([key, s, li]) => {
+    ([key, s, li, lang]) => {
       if (li) localStorage.setItem(key, JSON.stringify(s));
       else localStorage.removeItem(key);
       localStorage.setItem('cpc-onboarded', '1');
+      // flows assert Ukrainian texts; opts.language === null → let the app detect the device language
+      if (lang && !localStorage.getItem('language')) localStorage.setItem('language', lang);
     },
-    [`sb-${SUPABASE_REF}-auth-token`, session, loggedIn],
+    [`sb-${SUPABASE_REF}-auth-token`, session, loggedIn, opts.language === undefined ? 'uk' : opts.language],
   );
   await page.route(`https://${SUPABASE_REF}.supabase.co/**`, async (route) => {
     const url = new URL(route.request().url());
