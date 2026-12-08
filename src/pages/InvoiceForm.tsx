@@ -7,6 +7,7 @@ import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { Textarea } from '../components/ui/Textarea';
 import { supabase } from '../lib/supabase';
+import { withoutTrashed } from '../lib/clientsApi';
 import { currencies, unitSelectOptions } from '../lib/languages';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToastContext } from '../contexts/ToastContext';
@@ -241,8 +242,9 @@ export const InvoiceForm: React.FC = () => {
       .order('name');
 
     if (!error && data) {
-      setClients(data);
-      return data;
+      const live = withoutTrashed(data);
+      setClients(live);
+      return live;
     }
 
     return [];

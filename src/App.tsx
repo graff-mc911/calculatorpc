@@ -58,6 +58,7 @@ const Contact = lazy(() => import('./pages/Contact'));
 const Chat = lazy(() => import('./pages/Chat'));
 const FinanceHome = lazy(() => import('./features/finance/FinanceHome'));
 const CalendarPage = lazy(() => import('./features/calendar/CalendarPage'));
+const ArchivePage = lazy(() => import('./features/archive/ArchivePage'));
 const ProfileHome = lazy(() => import('./features/profile/ProfileHome'));
 const PersonalProfilePage = lazy(() => import('./features/profile/PersonalProfilePage'));
 const SecurityPage = lazy(() => import('./features/auth/SecurityPage'));
@@ -242,6 +243,7 @@ function AppContent() {
             <Route path="/profile" element={<ProtectedRoute><ProfileHome /></ProtectedRoute>} />
             <Route path="/profile/personal" element={<ProtectedRoute><PersonalProfilePage /></ProtectedRoute>} />
             <Route path="/profile/security" element={<ProtectedRoute><SecurityPage /></ProtectedRoute>} />
+            <Route path="/profile/archive" element={<ProtectedRoute><ArchivePage /></ProtectedRoute>} />
             <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>} />
             <Route path="/language" element={<ProtectedRoute><Language /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Archive,
   Building2,
   ChevronRight,
   Crown,
@@ -101,6 +102,7 @@ export default function ProfileHome() {
     { label: 'Компанія та реквізити', value: company?.company_name || undefined, path: '/settings', Icon: Building2 },
     { label: 'Безпека та вхід', path: '/profile/security', Icon: KeyRound },
     { label: 'Клієнти', path: '/clients', Icon: Users },
+    { label: 'Архів, кошик і резервна копія', path: '/profile/archive', Icon: Archive },
     { label: 'Мова', value: lang ? `${lang.flag} ${lang.name}` : undefined, path: '/language', Icon: Globe },
     { label: 'Прайс-лист', path: '/prices', Icon: Tag },
     { label: 'PDF-редактор', path: '/pdf-creator', Icon: FileText },

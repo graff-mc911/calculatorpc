@@ -74,6 +74,7 @@ import {
 } from '../lib/priceCatalog';
 import { translateUnit } from '../lib/languages';
 import { supabase } from '../lib/supabase';
+import { withoutTrashed } from '../lib/clientsApi';
 import { ObjectWorkflowCard } from '../features/objects/ObjectWorkflowCard';
 
 type Sheet = null | 'work' | 'expense' | 'prepayment' | 'pdf' | 'menu' | 'linkInvoice';
@@ -161,11 +162,11 @@ export default function ProjectDetail() {
       if (!uid) return [];
       const { data, error: err } = await supabase
         .from('clients')
-        .select('id, name, address')
+        .select('*')
         .eq('user_id', uid)
         .order('name');
       if (err) return [];
-      return data || [];
+      return withoutTrashed(data || []);
     },
   });
 
@@ -646,8 +647,8 @@ export default function ProjectDetail() {
 
   const deleteMut = useMutation({
     mutationFn: () => deleteProject(id),
-    onSuccess: () => {
-      showSuccess(t('projectDeleted') || 'Deleted');
+    onSuccess: (r) => {
+      showSuccess(r.permanent ? 'Об’єкт видалено' : 'Об’єкт переміщено в кошик (Профіль → Архів)');
       navigate('/projects');
     },
     onError: onSchemaErr,
@@ -1533,7 +1534,7 @@ export default function ProjectDetail() {
                   <Button
                     className="w-full min-h-[48px] !bg-red-500/20 !text-red-200"
                     onClick={() => {
-                      if (window.confirm(t('projectDeleteConfirm') || 'Видалити об’єкт?')) {
+                      if (window.confirm('Перемістити об’єкт у кошик? Його можна буде відновити в Профіль → Архів.')) {
                         deleteMut.mutate();
                       }
                     }}

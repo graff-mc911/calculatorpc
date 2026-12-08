@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, Phone, Users } from 'lucide-react';
+import { Mail, Phone, Trash2, Users } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CpcPageHeader } from '../components/cpc/CpcPageHeader';
 import { CpcSearch } from '../components/cpc/CpcSearch';
@@ -18,6 +18,7 @@ import { offlineStore } from '../lib/offlineStore';
 import { computeProjectMetrics } from '../lib/projectMetrics';
 import { listProjects, type Project } from '../lib/projectsApi';
 import { supabase } from '../lib/supabase';
+import { trashClient, withoutTrashed } from '../lib/clientsApi';
 
 function clientInitials(name?: string | null) {
   const parts = String(name || '')
@@ -37,6 +38,7 @@ type Client = {
   email?: string | null;
   phone?: string | null;
   address?: string | null;
+  deleted_at?: string | null;
 };
 
 function formatCompact(value: number, currency = 'EUR') {
@@ -85,7 +87,7 @@ export const Clients: React.FC = () => {
         console.error('Помилка завантаження клієнтів:', error);
         return (await offlineStore.getClients(userId)) as unknown as Client[];
       }
-      const rows = (data as Client[]) || [];
+      const rows = withoutTrashed((data as Client[]) || []);
       await offlineStore.saveClients(rows);
       return rows;
     },
@@ -195,16 +197,11 @@ export const Clients: React.FC = () => {
     mutationFn: async (id: string) => {
       const userId = session?.user?.id;
       if (!userId) throw new Error('Користувач не авторизований');
-      const { error } = await supabase
-        .from('clients')
-        .delete()
-        .eq('id', id)
-        .eq('user_id', userId);
-      if (error) throw error;
+      await trashClient(id);
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['clients'] });
-      showSuccess(t('clientDeleted') || 'Контакт видалено');
+      showSuccess('Клієнта переміщено в кошик (Профіль → Архів)');
       setDeleteDialogOpen(false);
       setClientToDelete(null);
     },
@@ -322,6 +319,14 @@ export const Clients: React.FC = () => {
                         <Mail size={14} />
                       </a>
                     )}
+                    <button
+                      type="button"
+                      className="cpc-icon-btn"
+                      aria-label={`Видалити ${client.name || 'клієнта'}`}
+                      onClick={(e) => handleDeleteClick(e, client.id, client.name || '—')}
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
               </article>
@@ -340,7 +345,7 @@ export const Clients: React.FC = () => {
           if (clientToDelete) deleteMutation.mutate(clientToDelete.id);
         }}
         title={t('deleteClient') || 'Видалити контакт'}
-        description={`Видалити «${clientToDelete?.name}»? Об’єкти залишаться.`}
+        description={`Перемістити «${clientToDelete?.name}» у кошик? Об’єкти й рахунки залишаться, клієнта можна відновити в Профіль → Архів.`}
       />
     </div>
   );

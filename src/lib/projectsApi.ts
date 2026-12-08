@@ -116,7 +116,8 @@ export async function listProjects(): Promise<Project[]> {
     if (isMissingRelation(error)) throw new ProjectsSchemaMissingError();
     throw error;
   }
-  return (data || []) as Project[];
+  // objects in the trash are shown only in Profile → Archive
+  return ((data || []) as Project[]).filter((p) => !p.deleted_at);
 }
 
 export async function createProject(input: {
@@ -233,33 +234,39 @@ export async function listStatusHistory(projectId: string): Promise<StatusHistor
   return (data || []) as StatusHistoryRow[];
 }
 
-export async function deleteProject(id: string): Promise<void> {
-  const uid = await requireUserId();
-  const { error } = await supabase.from('projects').delete().eq('id', id).eq('user_id', uid);
-  if (error) {
-    if (isMissingRelation(error)) throw new ProjectsSchemaMissingError();
-    throw error;
-  }
+function isMissingColumn(error: { code?: string; message?: string }): boolean {
+  return error.code === 'PGRST204' || error.code === '42703';
 }
 
-/** Delete one or many projects owned by the current user. */
-export async function deleteProjects(ids: string[]): Promise<void> {
+/**
+ * Move objects to the trash (deleted_at). They can be restored from Profile → Archive.
+ * On a database without the deleted_at column (migration 20261208120000 not applied)
+ * this falls back to the previous behaviour — permanent delete — and says so.
+ */
+export async function deleteProjects(ids: string[]): Promise<{ permanent: boolean }> {
   const unique = [...new Set(ids.filter(Boolean))];
-  if (unique.length === 0) return;
-  if (unique.length === 1) {
-    await deleteProject(unique[0]);
-    return;
-  }
+  if (unique.length === 0) return { permanent: false };
   const uid = await requireUserId();
-  const { error } = await supabase
+  const soft = await supabase
     .from('projects')
-    .delete()
+    .update({ deleted_at: new Date().toISOString() })
     .in('id', unique)
     .eq('user_id', uid);
+  if (!soft.error) return { permanent: false };
+  if (!isMissingColumn(soft.error)) {
+    if (isMissingRelation(soft.error)) throw new ProjectsSchemaMissingError();
+    throw soft.error;
+  }
+  const { error } = await supabase.from('projects').delete().in('id', unique).eq('user_id', uid);
   if (error) {
     if (isMissingRelation(error)) throw new ProjectsSchemaMissingError();
     throw error;
   }
+  return { permanent: true };
+}
+
+export async function deleteProject(id: string): Promise<{ permanent: boolean }> {
+  return deleteProjects([id]);
 }
 
 export async function fetchProjectBundle(projectId: string): Promise<ProjectBundle> {

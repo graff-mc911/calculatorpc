@@ -29,6 +29,7 @@ import {
   type Project,
 } from '../lib/projectsApi';
 import { supabase } from '../lib/supabase';
+import { withoutTrashed } from '../lib/clientsApi';
 
 /** Chips: Усі (без архіву) / Активні / Завершені / Оплачені / Архів — see core/projects/status. */
 type FilterKey = StatusFilter;
@@ -89,11 +90,11 @@ export default function Projects() {
     queryFn: async () => {
       const { data, error: err } = await supabase
         .from('clients')
-        .select('id, name, address')
+        .select('*')
         .eq('user_id', session!.user!.id)
         .order('name');
       if (err) return [];
-      return data || [];
+      return withoutTrashed(data || []);
     },
   });
 
@@ -351,11 +352,11 @@ export default function Projects() {
     if (projectsToDelete.length === 0) return;
     setDeleteBusy(true);
     try {
-      await deleteProjects(projectsToDelete);
+      const { permanent } = await deleteProjects(projectsToDelete);
       showSuccess(
-        projectsToDelete.length === 1
-          ? t('projectDeleted') || 'Проєкт видалено'
-          : t('projectsDeleted') || `Видалено проєктів: ${projectsToDelete.length}`,
+        permanent
+          ? `Видалено об’єктів: ${projectsToDelete.length}`
+          : `У кошику: ${projectsToDelete.length} (відновити — Профіль → Архів)`,
       );
       setSelectedIds((prev) => {
         const next = new Set(prev);
@@ -737,10 +738,8 @@ export default function Projects() {
         }
         description={
           projectsToDelete.length === 1
-            ? t('projectDeleteConfirm') ||
-              'Видалити цей проєкт? Роботи, витрати й аванси цього об’єкта також зникнуть.'
-            : t('projectsDeleteConfirm') ||
-              `Видалити обрані проєкти (${projectsToDelete.length})? Пов’язані роботи та витрати також зникнуть.`
+            ? 'Перемістити об’єкт у кошик? Роботи, витрати й аванси збережуться — його можна відновити в Профіль → Архів.'
+            : `Перемістити обрані об’єкти (${projectsToDelete.length}) у кошик? Їх можна відновити в Профіль → Архів.`
         }
         confirmText={deleteBusy ? t('deleting') || 'Видалення…' : t('delete') || 'Видалити'}
         type="danger"

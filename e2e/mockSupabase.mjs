@@ -83,6 +83,10 @@ export async function installSupabaseMock(page, opts = {}) {
       calls?.push(`${route.request().method()} ${url.pathname.split('/').slice(0, 6).join('/')}`);
       if (opts.storageMissing) return route.fulfill({ status: 404, json: { statusCode: '404', error: 'Bucket not found', message: 'Bucket not found' } });
       if (url.pathname.includes('/object/sign/')) return route.fulfill({ json: { signedURL: '/object/sign/x?token=t' } });
+      if (route.request().method() === 'GET' && url.pathname.startsWith('/storage/v1/object/')) {
+        return route.fulfill({ status: 200, contentType: 'image/jpeg', body: Buffer.from('FAKEJPEG') });
+      }
+      if (route.request().method() === 'DELETE') return route.fulfill({ json: [] });
       return route.fulfill({ json: { Key: url.pathname, Id: 'obj' } });
     }
     const fn = url.pathname.match(/^\/functions\/v1\/([a-z-]+)/);
@@ -120,6 +124,8 @@ function matches(row, url) {
     const val = row[k];
     if (v.startsWith('eq.') && String(val) !== v.slice(3)) return false;
     if (v === 'is.null' && val != null) return false;
+    if (v === 'not.is.null' && val == null) return false;
+    if (v.startsWith('lt.') && !(val < Number(v.slice(3)))) return false;
     if (v.startsWith('gte.') && !(val >= v.slice(4))) return false;
     if (v.startsWith('lte.') && !(val <= v.slice(4))) return false;
     if (v.startsWith('in.(')) {

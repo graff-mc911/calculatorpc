@@ -45,3 +45,4 @@ jobs:
           node e2e/calculator-flow.mjs http://localhost:4173
           node e2e/photo-flow.mjs http://localhost:4173
           node e2e/objects-flow.mjs http://localhost:4173
+          node e2e/archive-flow.mjs http://localhost:4173

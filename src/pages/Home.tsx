@@ -14,6 +14,7 @@ import { useQuickActionHandlers } from '../components/QuickActionsContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useToastContext } from '../contexts/ToastContext';
 import { supabase } from '../lib/supabase';
+import { withoutTrashed } from '../lib/clientsApi';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Calculator, ChevronRight, Plus, ScanLine, X } from 'lucide-react';
@@ -51,11 +52,11 @@ export const Home: React.FC = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('clients')
-        .select('id, name, address')
+        .select('*')
         .eq('user_id', userId || '')
         .order('name');
       if (error) throw error;
-      return data || [];
+      return withoutTrashed(data || []);
     },
     enabled: !!userId,
   });
