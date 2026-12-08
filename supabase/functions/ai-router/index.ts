@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
     return json(req, { error: "bad_json" }, 400);
   }
 
-  const { data: sub } = await admin.from("subscriptions").select("status").eq("user_id", user.id).maybeSingle();
+  const { data: sub } = await admin.from("subscriptions").select("status, trial_end").eq("user_id", user.id).maybeSingle();
   const { data: counters, error: cErr } = await admin.rpc("ai_usage_counters", { p_owner: user.id });
   if (cErr) {
     console.error("ai_usage_counters failed", cErr.code);
@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
 
   const out = await handleAiRequest(body, {
     provider: new OpenAiProvider(apiKey, Deno.env.get("AI_MODEL") || "gpt-5-mini"),
-    plan: planFromSubscription(sub?.status),
+    plan: planFromSubscription(sub?.status, sub?.trial_end ?? null),
     counters: {
       lastMinute: Number(c?.last_minute ?? 0),
       today: Number(c?.today ?? 0),

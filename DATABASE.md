@@ -9,7 +9,7 @@ Supabase Postgres (проєкт `dnqudrucyypmfuskyfjw`). Уся схема оп�
 
 | Правило | Як дотримано |
 |---|---|
-| Ідентифікатори — UUID | `id uuid DEFAULT gen_random_uuid()` у всіх таблицях. Виняток: `activity_log.id` — внутрішній `bigint identity` (журнал, назовні не видається). |
+| Ідентифікатори — UUID | `id uuid DEFAULT gen_random_uuid()` у всіх таблицях. Винятки: `activity_log.id` — внутрішній `bigint identity`; `stripe_events.id` — ідентифікатор події Stripe (`evt_…`). |
 | Власник рядка | `user_id` (старі таблиці) або `owner_id` (нові таблиці етапів 5–9) → `auth.users(id) ON DELETE CASCADE`. Дочірні рядки (`invoice_items`, `expense_document_items`) належать власнику батьківського документа. |
 | RLS | Увімкнено на **кожній** таблиці `public`. Політики пускають тільки власника (`auth.uid()`); у нових таблицях при вставці ще й перевіряється, що пов'язані об'єкт/клієнт/рахунок належать цьому користувачу (захист від IDOR). Знахідка для етапу 15: `invoices` перевіряє лише `user_id`, а не власника `client_id`/`project_id`. |
 | `created_at` / `updated_at` | На всіх таблицях з даними користувача. `updated_at` оновлює тригер `maistro_touch_updated_at` (або старий `update_updated_at_column`). Без `updated_at` за задумом: журнали (`activity_log`, `ai_usage`, `project_status_history`), чат/звернення, довідники. |
@@ -37,7 +37,8 @@ Supabase Postgres (проєкт `dnqudrucyypmfuskyfjw`). Уся схема оп�
 | `expense_documents`, `expense_document_items` | Чеки/документи витрат (сканування, AI), `file_sha256` для дублікатів | `user_id` | ✓ |
 | `activity_log` | Історія дій (пише лише тригер, клієнт лише читає) | `owner_id` | журнал |
 | `ai_usage` | Облік AI-запитів і вартості (пише лише сервер) | `owner_id` | журнал |
-| `subscriptions` | Підписка (Stripe, пише webhook) | `user_id` | — |
+| `subscriptions` | Підписка (Stripe, пише лише webhook; клієнт тільки читає) | `user_id` | — |
+| `stripe_events` | Журнал подій Stripe для ідемпотентності (лише сервер, без політик для клієнта) | — | журнал |
 | `user_app_meta` | Країна користувача | `user_id` | — |
 | `contact_threads`, `contact_messages` | Звернення в підтримку | `user_id` | — |
 

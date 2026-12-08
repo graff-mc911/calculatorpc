@@ -31,9 +31,9 @@ BEGIN
 
   SELECT string_agg(table_name || '.' || column_name, ',') INTO bad FROM information_schema.columns
    WHERE table_schema = 'public' AND column_name = 'id' AND data_type NOT IN ('uuid')
-     AND table_name NOT IN ('activity_log');
+     AND table_name NOT IN ('activity_log', 'stripe_events');
   IF bad IS NOT NULL THEN RAISE EXCEPTION 'non-uuid ids: %', bad; END IF;
-  RAISE NOTICE 'OK all id columns are UUID (activity_log: bigint identity, internal)';
+  RAISE NOTICE 'OK all id columns are UUID (activity_log: bigint identity; stripe_events: Stripe evt_ id)';
 
   SELECT string_agg(p.proname, ',') INTO bad FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.prosecdef

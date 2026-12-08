@@ -26,6 +26,7 @@ import { languages } from '../../lib/languages';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { checkIsAppOwner } from '../../lib/ownerAccess';
 import { getThemePref, setThemePref, type ThemePref } from '../../lib/theme';
+import { hasProAccess } from '../../core/billing/access';
 
 const THEMES: Array<{ id: ThemePref; label: string; Icon: LucideIcon }> = [
   { id: 'dark', label: 'Темна', Icon: Moon },
@@ -33,7 +34,6 @@ const THEMES: Array<{ id: ThemePref; label: string; Icon: LucideIcon }> = [
   { id: 'system', label: 'Авто', Icon: SunMoon },
 ];
 
-const ACTIVE_SUB = new Set(['active', 'trialing']);
 
 /** Profile section hub: identity, company, language, theme, subscription, legal, logout. */
 export default function ProfileHome() {
@@ -70,7 +70,7 @@ export default function ProfileHome() {
         .select('status, plan, current_period_end, trial_end')
         .eq('user_id', user!.id)
         .maybeSingle();
-      return data as { status?: string; plan?: string | null } | null;
+      return data as { status?: string; plan?: string | null; trial_end?: string | null } | null;
     },
   });
 
@@ -85,7 +85,7 @@ export default function ProfileHome() {
   const lang = languages.find((l) => l.code === language);
   const displayName =
     (user?.user_metadata?.full_name as string | undefined) || user?.email?.split('@')[0] || '—';
-  const subActive = !!sub?.status && ACTIVE_SUB.has(sub.status);
+  const subActive = hasProAccess(sub ?? null);
 
   const chooseTheme = (t: ThemePref) => {
     setTheme(t);

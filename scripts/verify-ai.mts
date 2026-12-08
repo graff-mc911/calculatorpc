@@ -39,6 +39,9 @@ ok(checkLimits('pro', { lastMinute: 0, today: 150, monthCostMicros: 0 }).ok === 
 ok(checkLimits('pro', { lastMinute: 0, today: 0, monthCostMicros: 2_000_000 }).ok === false, 'monthly budget');
 ok(checkLimits('pro', { lastMinute: 1, today: 10, monthCostMicros: 1000 }).ok === true, 'normal pro use allowed');
 ok(planFromSubscription('active') === 'pro' && planFromSubscription('trialing') === 'trial' && planFromSubscription('canceled') === 'none', 'plan mapping');
+ok(planFromSubscription('trialing', '2999-01-01T00:00:00Z') === 'trial', 'running app trial → trial limits');
+ok(planFromSubscription('trialing', '2020-01-01T00:00:00Z') === 'none', 'expired app trial (status never flipped) → no AI');
+ok(planFromSubscription('trialing', null) === 'none', 'trialing without end date → no AI');
 ok(costMicros('gpt-5-mini', 1_000_000, 0) === 250_000, 'gpt-5-mini input price');
 ok(costMicros('unknown-model', 1000, 1000) === 14_000, 'unknown model priced high');
 ok(checkImageDataUrl('data:image/png;base64,AAAA').ok, 'png data url ok');

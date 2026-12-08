@@ -25,9 +25,14 @@ export function checkLimits(plan: Plan, c: UsageCounters): { ok: true } | { ok: 
   return { ok: true };
 }
 
-export function planFromSubscription(status: string | null | undefined): Plan {
+export function planFromSubscription(status: string | null | undefined, trialEnd?: string | null, now = new Date()): Plan {
   if (status === 'active' || status === 'past_due') return 'pro';
-  if (status === 'trialing') return 'trial';
+  // The app trial row keeps status 'trialing' after it ends (no Stripe event flips it) → check the date.
+  // trialEnd === undefined: legacy callers that do not read the column.
+  if (status === 'trialing') {
+    if (trialEnd === undefined) return 'trial';
+    return trialEnd && new Date(trialEnd).getTime() > now.getTime() ? 'trial' : 'none';
+  }
   return 'none';
 }
 

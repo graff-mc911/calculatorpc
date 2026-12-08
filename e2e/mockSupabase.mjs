@@ -149,6 +149,8 @@ export async function installSupabaseMock(page, opts = {}) {
     if (url.pathname.startsWith('/rest/v1/rpc/')) return route.fulfill({ json: false });
     return route.fulfill({ status: 200, json: {} });
   });
+  // stateful mode: the live store, so a test can simulate server-side changes (e.g. a webhook)
+  return store;
 }
 
 /** Minimal PostgREST emulation: eq/is/gte/lte filters, insert, update, delete. Synthetic data only. */
