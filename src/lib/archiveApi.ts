@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { PROJECT_FILES_BUCKET } from './projectFiles';
-import type { BackupInput, Row } from '../core/export/backupZip';
+import { referencedStoredFiles, type BackupInput, type Row } from '../core/export/backupZip';
+import { parseStorageUrl } from '../core/storage/storageUrl';
 
 export type TrashKind = 'projects' | 'clients' | 'calendar_events' | 'project_files';
 
@@ -198,6 +199,26 @@ export async function collectBackup(opts: {
       total += data.size;
       const folder = f.project_id ? projectName.get(String(f.project_id)) ?? 'object' : 'other';
       files.push({ path: `${folder}/${f.category}/${name}`, data: new Uint8Array(await data.arrayBuffer()) });
+    }
+  }
+  if (opts.includeFiles) {
+    // Originals referenced by URL: scanned receipts, uploaded/generated invoice PDFs, logos.
+    let total = files.reduce((s, f) => s + f.data.length, 0);
+    const refs = referencedStoredFiles(tables, (u) => parseStorageUrl(u, import.meta.env.VITE_SUPABASE_URL), user.id);
+    for (let i = 0; i < refs.length; i += 1) {
+      const r = refs[i];
+      opts.onProgress?.(`Документ ${i + 1} з ${refs.length}…`);
+      const { data, error } = await supabase.storage.from(r.bucket).download(r.path);
+      if (error || !data) {
+        skippedFiles.push({ name: `${r.bucket}/${r.name}`, reason: error?.message || 'download_failed' });
+        continue;
+      }
+      if (total + data.size > MAX_FILES_BYTES) {
+        skippedFiles.push({ name: `${r.bucket}/${r.name}`, reason: 'size_limit_200mb' });
+        continue;
+      }
+      total += data.size;
+      files.push({ path: `documents/${r.bucket}/${r.path.split('/').slice(1).join('/')}`, data: new Uint8Array(await data.arrayBuffer()) });
     }
   }
   return { exportedAt: new Date().toISOString(), userEmail: user.email, tables, missing, files, skippedFiles };

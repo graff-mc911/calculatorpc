@@ -1,3 +1,4 @@
+import { cleanupUserTables, type CleanupDb } from '../supabase/functions/_shared/account/cleanup.ts';
 import {
   authErrorMessage,
   sanitizePersonalProfile,
@@ -45,6 +46,41 @@ const bad = sanitizePersonalProfile({ phone: 'call me', country: 'Spain', curren
 ok(!bad.ok && !!bad.errors.phone && !!bad.errors.country && !!bad.errors.currency && !!bad.errors.profession, 'bad profile fields rejected');
 const long = sanitizePersonalProfile({ first_name: 'x'.repeat(500) });
 ok(long.ok && long.value.first_name.length === 80, 'name capped at 80');
+
+// ---- delete-account table cleanup follows the real schema (items have no user_id) ----
+await (async () => {
+  const U = 'u1';
+  const schema: Record<string, string[]> = {
+    expense_documents: ['id', 'user_id'],
+    expense_document_items: ['id', 'expense_document_id'],
+    company_profile: ['id', 'user_id'],
+  };
+  const rows: Record<string, Array<Record<string, string>>> = {
+    expense_documents: [{ id: 'd1', user_id: U }, { id: 'd2', user_id: U }, { id: 'd9', user_id: 'other' }],
+    expense_document_items: [{ id: 'i1', expense_document_id: 'd1' }, { id: 'i2', expense_document_id: 'd2' }, { id: 'i9', expense_document_id: 'd9' }],
+    company_profile: [{ id: 'c1', user_id: U }, { id: 'c9', user_id: 'other' }],
+  };
+  const col = (t: string, c: string) => (schema[t]?.includes(c) ? null : { code: schema[t] ? '42703' : '42P01' });
+  const db: CleanupDb = {
+    selectIds: async (t, c, v) => ({ ids: (rows[t] ?? []).filter((r) => r[c] === v).map((r) => r.id), error: col(t, c) }),
+    deleteIn: async (t, c, vs) => {
+      const e = col(t, c);
+      if (!e) rows[t] = rows[t].filter((r) => !vs.includes(r[c]));
+      return { error: e };
+    },
+  };
+  const res = await cleanupUserTables(db, U);
+  ok(res.ok, `cleanup succeeds on the migration schema (${JSON.stringify(res)})`);
+  ok(rows.expense_document_items.map((r) => r.id).join() === 'i9', 'own items deleted via their documents, others kept');
+  ok(rows.expense_documents.map((r) => r.id).join() === 'd9' && rows.company_profile.map((r) => r.id).join() === 'c9', 'own documents and profile deleted, others kept');
+
+  delete schema.expense_documents; delete schema.expense_document_items;
+  ok((await cleanupUserTables(db, U)).ok, 'tables missing in this environment are skipped');
+
+  const failing: CleanupDb = { selectIds: async () => ({ ids: ['d1'], error: null }), deleteIn: async (t) => ({ error: t === 'expense_document_items' ? { code: '42501' } : null }) };
+  const f = await cleanupUserTables(failing, U);
+  ok(!f.ok && f.table === 'expense_document_items', 'a real error stops cleanup and names the table');
+})();
 
 if (failed) {
   console.error(`\n${failed} failed, ${passed} passed`);

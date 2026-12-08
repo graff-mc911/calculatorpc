@@ -19,6 +19,7 @@ import {
   Download,
 } from 'lucide-react';
 import { calculate } from '../../core/calc/engine';
+import { workItemsFromResult } from '../../core/calc/toWorkItems';
 import { FIELD_DEFS, WORK_LIST, WORKS } from '../../core/calc/works';
 import type { CalcResult, FieldKey, Values, WorkType } from '../../core/calc/types';
 import { formatCents, toCents } from '../../core/money';
@@ -264,26 +265,13 @@ export default function CalculatorPage() {
     setBusy('save');
     try {
       const group = `${WORKS[result.workType].label} · ${new Date().toLocaleDateString('uk-UA')}`;
-      const laborPrice = result.laborQuantity ? result.laborCents / 100 / result.laborQuantity : 0;
-      await addWorkItem({
-        project_id: projectId,
-        title: WORKS[result.workType].label,
-        category: result.workType,
-        group_key: group,
-        quantity: result.laborQuantity,
-        unit: unitToStorage(result.laborUnit === 'м²' ? 'm²' : result.laborUnit),
-        unit_price: Math.round(laborPrice * 100) / 100,
+      const rows = workItemsFromResult(result, {
+        workLabel: WORKS[result.workType].label,
+        laborUnit: unitToStorage(result.laborUnit === 'м²' ? 'm²' : result.laborUnit),
+        markupPercent: values.material_markup ?? 0,
       });
-      for (const m of result.materials) {
-        await addWorkItem({
-          project_id: projectId,
-          title: m.packs !== undefined ? `${m.name} (${m.packLabel})` : m.name,
-          category: 'materials',
-          group_key: group,
-          quantity: m.packs ?? m.quantity,
-          unit: m.packs !== undefined ? 'уп.' : m.unit,
-          unit_price: m.unitPriceCents / 100,
-        });
+      for (const row of rows) {
+        await addWorkItem({ project_id: projectId, group_key: group, ...row });
       }
       let filesNote = '';
       try {

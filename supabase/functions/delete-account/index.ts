@@ -2,10 +2,9 @@
 // Guards: valid JWT, explicit confirm text, recent sign-in (≤15 min), no active paid subscription.
 import { createClient } from "npm:@supabase/supabase-js@2.100.0";
 import { corsHeaders, json } from "../_shared/cors.ts";
+import { cleanupUserTables, type CleanupDb } from "../_shared/account/cleanup.ts";
 
 const BUCKETS = ["scanned-documents", "company-logos", "invoice-pdfs", "uploaded-invoices", "project-files"];
-// Tables created outside migrations (no FK cascade guaranteed) — deleted explicitly.
-const EXTRA_TABLES = ["expense_document_items", "expense_documents", "company_profile"];
 const RECENT_LOGIN_MS = 15 * 60 * 1000;
 
 async function listAll(admin: ReturnType<typeof createClient>, bucket: string, prefix: string): Promise<string[]> {
@@ -65,19 +64,27 @@ Deno.serve(async (req) => {
     return json(req, { error: "active_subscription" }, 409);
   }
 
+  // Rows first, so a failure here leaves the stored files in place.
+  const db: CleanupDb = {
+    selectIds: async (table, column, value) => {
+      const { data, error } = await admin.from(table).select("id").eq(column, value);
+      return { ids: (data ?? []).map((r: { id: string }) => r.id), error };
+    },
+    deleteIn: async (table, column, values) => {
+      const { error } = await admin.from(table).delete().in(column, values);
+      return { error };
+    },
+  };
+  const cleaned = await cleanupUserTables(db, user.id);
+  if (!cleaned.ok) {
+    console.error("delete-account table cleanup failed", cleaned.table, cleaned.code);
+    return json(req, { error: "cleanup_failed" }, 500);
+  }
+
   for (const bucket of BUCKETS) {
     const paths = await listAll(admin, bucket, user.id);
     for (let i = 0; i < paths.length; i += 100) {
       await admin.storage.from(bucket).remove(paths.slice(i, i + 100));
-    }
-  }
-
-  for (const table of EXTRA_TABLES) {
-    const { error } = await admin.from(table).delete().eq("user_id", user.id);
-    // 42P01 = table does not exist in this environment; anything else is a real failure.
-    if (error && error.code !== "42P01" && error.code !== "PGRST205") {
-      console.error("delete-account table cleanup failed", table, error.code);
-      return json(req, { error: "cleanup_failed" }, 500);
     }
   }
 

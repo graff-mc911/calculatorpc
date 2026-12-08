@@ -1,5 +1,6 @@
 import { calculate } from '../src/core/calc/engine.ts';
 import { WORK_LIST } from '../src/core/calc/works.ts';
+import { workItemsFromResult } from '../src/core/calc/toWorkItems.ts';
 import { toCents, mulCents, pctCents } from '../src/core/money.ts';
 
 let failed = 0;
@@ -102,6 +103,22 @@ for (const w of WORK_LIST) {
 // ---- professional check flags ----
 ok((() => { const r = calculate('foundation', { length: 10, width: 0.4, height: 0.8 }); return r.ok && r.result.needsProfessionalCheck && near(r.result.volume, 3.2); })(), 'foundation: 3.2 m³ + pro check');
 ok((() => { const r = calculate('electrical', { count: 12 }); return r.ok && r.result.needsProfessionalCheck; })(), 'electrical flagged');
+
+// ---- saving to an object keeps the material markup (object total = calculator total) ----
+{
+  const r = calculate('flooring', { length: 5, width: 4, material_markup: 20, labor_price: 10 }, { laminate: 1299, floor_underlay: 250, skirting: 333 });
+  if (r.ok) {
+    const rows = workItemsFromResult(r.result, { workLabel: 'Підлога', laborUnit: 'm2', markupPercent: 20 });
+    const markup = rows.find((x) => x.title.startsWith('Націнка'));
+    ok(r.result.materialsMarkupCents > 0 && markup !== undefined && Math.round(markup.unit_price * 100) === r.result.materialsMarkupCents, 'markup saved as its own line');
+    const materialsSaved = rows.filter((x) => x.category === 'materials' && x !== markup).reduce((s, x) => s + Math.round(x.quantity * x.unit_price * 100), 0);
+    ok(Math.abs(materialsSaved - r.result.materialsCents) <= rows.length, 'saved material lines sum to materials total');
+    const totalSaved = rows.reduce((s, x) => s + Math.round(x.quantity * x.unit_price * 100), 0);
+    ok(Math.abs(totalSaved - r.result.totalCents) <= rows.length, `saved lines ≈ calculator total (${totalSaved} vs ${r.result.totalCents})`);
+  } else ok(false, 'flooring with markup calculates');
+  const r0 = calculate('flooring', { area: 20 });
+  ok(r0.ok && !workItemsFromResult(r0.result, { workLabel: 'x', laborUnit: 'm2', markupPercent: 0 }).some((x) => x.title.startsWith('Націнка')), 'no markup line when markup is 0');
+}
 
 if (failed) {
   console.error(`\n${failed} failed, ${passed} passed`);

@@ -78,3 +78,39 @@ export function buildBackupZip(input: BackupInput): Uint8Array {
   }
   return zipSync(entries, { level: 6 });
 }
+
+/** Buckets whose originals are referenced by URL from table rows (receipts, invoices, logos). */
+const REFERENCED_BUCKETS = ['scanned-documents', 'uploaded-invoices', 'invoice-pdfs', 'company-logos'];
+
+export type StoredFileRef = { table: string; bucket: string; path: string; name: string };
+
+/**
+ * Files that rows point to by Storage URL (e.g. expense_documents.original_file_url,
+ * invoices.uploaded_pdf_url / pdf_url, receipts.image_url, project_expenses.receipt_url).
+ * project-files are collected separately from the project_files table. Only the user's own
+ * folder is taken (same rule as the storage policies). Deduplicated by bucket + path.
+ */
+export function referencedStoredFiles(
+  tables: Record<string, Row[]>,
+  parse: (url: string) => { bucket: string; path: string } | null,
+  userId: string,
+): StoredFileRef[] {
+  const seen = new Set<string>();
+  const out: StoredFileRef[] = [];
+  for (const [table, rows] of Object.entries(tables)) {
+    if (table === 'project_files') continue;
+    for (const row of rows) {
+      for (const value of Object.values(row)) {
+        if (typeof value !== 'string' || !value.includes('/storage/v1/object/')) continue;
+        const ref = parse(value);
+        if (!ref || !REFERENCED_BUCKETS.includes(ref.bucket)) continue;
+        if (ref.path.split('/')[0].toLowerCase() !== userId.toLowerCase()) continue;
+        const key = `${ref.bucket}/${ref.path}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ table, bucket: ref.bucket, path: ref.path, name: ref.path.split('/').pop() || ref.path });
+      }
+    }
+  }
+  return out;
+}
