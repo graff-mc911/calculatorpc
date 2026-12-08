@@ -16,6 +16,7 @@
 | Бюджет розміру | `node scripts/check-bundle.mjs` | ✅ перший завантаж 258 КБ gzip (ліміт 300 КБ; було ~710 КБ) |
 | База даних (Postgres 16 + шим Supabase) | `db-test/run.sh` | ✅ 48 міграцій застосовано з нуля, 8 тестових файлів, 71 перевірка |
 | Міграція старої (production-подібної) бази | `db-test/run-drift.sh` | ✅ 5 перевірок |
+| **Справжній Supabase** (Preview-гілки інтеграції Supabase ↔ GitHub) | автоматично на PR #29 | ✅ усі міграції застосовано на двох Preview-гілках Supabase (коміт cbf29b8); Edge Functions на гілки не деплояться — немає `supabase/config.toml` |
 | E2E у браузері (mock Supabase, production CSP) | `npm run e2e` | ✅ 13 сценаріїв, 250 перевірок, 0 падінь |
 
 `npm run check` запускає перші п'ять рядків одною командою; GitHub Actions (`.github/workflows/build.yml`) повторює їх і e2e на кожен push.
@@ -85,7 +86,7 @@
 
 1. **Vercel Preview заблоковано** (`Account is blocked` на кожному коміті гілки) — див. DEPLOYMENT.md. Через це перевірки на реальному Preview ще не було.
 2. **Реальні пристрої.** iPhone, Android і Windows перевірено лише емуляцією екранів у Chrome. Safari/iOS і реальний Android — після розгортання на Vercel Preview (етап 19).
-3. **Реальні Supabase, Stripe та OpenAI.** Хмарне середовище не має доступу до цих сервісів і ключів. Усі виклики підмінені; міграції перевірено на локальному Postgres 16, а не на вашому проєкті.
+3. **Реальні Stripe та OpenAI; Edge Functions і RLS на реальному Supabase.** Ключів немає, виклики підмінені. Міграції вже пройшли на справжніх Preview-гілках Supabase, але тести ізоляції (`db-test/tests`) запускались лише на локальному Postgres 16.
 4. **Відновлення з файлу резервної копії** — такої функції немає. Є відновлення з кошика й експорт ZIP-копії. Імпорт копії — у ROADMAP.
 5. **Типи колонок production-таблиць** `company_profile`, `expense_documents(_items)` — потрібен дамп схеми.
 6. **verify-invoice-import**: 2 групи фікстур пропущено, бо в репозиторії немає зразків PDF-рахунків.
