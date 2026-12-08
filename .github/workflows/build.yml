@@ -25,6 +25,8 @@ jobs:
         run: npm run lint
       - name: Tests (verify scripts)
         run: npm test
+      - name: DB migrations + RLS tests (throwaway Postgres 16)
+        run: bash db-test/run.sh
       - name: Production build
         run: npm run build
       - name: Install Chromium for UI tests

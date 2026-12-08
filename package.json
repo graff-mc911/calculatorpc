@@ -6,12 +6,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p .",
+    "typecheck": "tsc --noEmit -p . && tsc -p tsconfig.shared.json",
     "lint": "eslint .",
     "test": "node scripts/run-verify.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "screens": "node e2e/screens.mjs http://localhost:4173 e2e-screens",
-    "e2e": "node e2e/auth-flow.mjs http://localhost:4173"
+    "e2e": "node e2e/auth-flow.mjs http://localhost:4173",
+    "test:db": "bash db-test/run.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.7",

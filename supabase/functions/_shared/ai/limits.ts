@@ -1,0 +1,43 @@
+// Abuse/cost limits. Pure function: the caller supplies counters read from ai_usage.
+
+export type Plan = 'pro' | 'trial' | 'none';
+
+export const AI_LIMITS: Record<Plan, { perMinute: number; perDay: number; monthlyBudgetMicros: number }> = {
+  // 10 €/month plan: cap AI cost per user at ~$2/month so the subscription stays profitable.
+  pro: { perMinute: 6, perDay: 150, monthlyBudgetMicros: 2_000_000 },
+  trial: { perMinute: 4, perDay: 30, monthlyBudgetMicros: 300_000 },
+  none: { perMinute: 0, perDay: 0, monthlyBudgetMicros: 0 },
+};
+
+export const MAX_IMAGES = 4;
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // decoded
+export const MAX_TEXT_CHARS = 2000;
+export const AI_TIMEOUT_MS = 45_000;
+
+export type UsageCounters = { lastMinute: number; today: number; monthCostMicros: number };
+
+export function checkLimits(plan: Plan, c: UsageCounters): { ok: true } | { ok: false; reason: 'no_subscription' | 'rate_minute' | 'rate_day' | 'budget' } {
+  const l = AI_LIMITS[plan];
+  if (l.perDay === 0) return { ok: false, reason: 'no_subscription' };
+  if (c.lastMinute >= l.perMinute) return { ok: false, reason: 'rate_minute' };
+  if (c.today >= l.perDay) return { ok: false, reason: 'rate_day' };
+  if (c.monthCostMicros >= l.monthlyBudgetMicros) return { ok: false, reason: 'budget' };
+  return { ok: true };
+}
+
+export function planFromSubscription(status: string | null | undefined): Plan {
+  if (status === 'active' || status === 'past_due') return 'pro';
+  if (status === 'trialing') return 'trial';
+  return 'none';
+}
+
+/** Validate a data: URL image and return its decoded size, or an error code. */
+export function checkImageDataUrl(s: unknown): { ok: true; bytes: number; mime: string } | { ok: false; error: string } {
+  if (typeof s !== 'string') return { ok: false, error: 'image_not_string' };
+  const m = s.match(/^data:(image\/(?:jpeg|png|webp|heic|heif));base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return { ok: false, error: 'image_bad_format' };
+  const b64 = m[2];
+  const bytes = Math.floor((b64.length * 3) / 4) - (b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0);
+  if (bytes > MAX_IMAGE_BYTES) return { ok: false, error: 'image_too_large' };
+  return { ok: true, bytes, mime: m[1] };
+}

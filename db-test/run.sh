@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Throwaway Postgres: apply supabase shim + every migration in order, then run db-test/tests/*.sql.
+# Usage: db-test/run.sh            (needs postgresql-16 binaries; never touches a real database)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PGBIN="${PGBIN:-/usr/lib/postgresql/16/bin}"
+DATA="$(mktemp -d)"
+AS=()
+PORT="${PGPORT_TEST:-54329}"
+cleanup() { "${AS[@]}" "$PGBIN/pg_ctl" -D "$DATA" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$DATA"; }
+trap cleanup EXIT
+
+AS=()
+if [ "$(id -u)" = 0 ]; then chown postgres "$DATA"; AS=(runuser -u postgres --); fi
+"${AS[@]}" "$PGBIN/initdb" -D "$DATA" -U postgres -A trust >/dev/null
+"${AS[@]}" "$PGBIN/pg_ctl" -D "$DATA" -o "-p $PORT -k $DATA -c listen_addresses=''" -l "$DATA/log" start -w >/dev/null
+PSQL=(psql -h "$DATA" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q -X)
+
+"${PSQL[@]}" -f "$ROOT/db-test/supabase-shim.sql"
+fail=0
+for f in "$ROOT"/supabase/migrations/*.sql; do
+  if ! out=$("${PSQL[@]}" -f "$f" 2>&1); then
+    echo "MIGRATION FAIL: $(basename "$f")"; echo "$out" | head -5; fail=1; break
+  fi
+done
+[ "$fail" = 0 ] && echo "migrations: all $(ls "$ROOT"/supabase/migrations/*.sql | wc -l) applied"
+
+if [ "$fail" = 0 ]; then
+  shopt -s nullglob
+  for t in "$ROOT"/db-test/tests/*.sql; do
+    if out=$("${PSQL[@]}" -f "$t" 2>&1); then echo "PASS $(basename "$t")"; echo "$out" | grep -oE 'NOTICE:  OK.*' | sed 's/NOTICE:  /  /' || true
+    else echo "FAIL $(basename "$t")"; echo "$out" | tail -5; fail=1; fi
+  done
+fi
+exit $fail

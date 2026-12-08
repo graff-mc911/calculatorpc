@@ -51,9 +51,9 @@ CREATE POLICY chat_rooms_select
 INSERT INTO public.chat_rooms (id, slug, country_code, title, is_active)
 VALUES
   ('a1000000-0000-4000-8000-0000000000de', 'de', 'DE', 'Німеччина', true),
-  ('a1000000-0000-4000-8000-0000000000es', 'es', 'ES', 'Іспанія', true),
-  ('a1000000-0000-4000-8000-0000000000ua', 'ua', 'UA', 'Україна', true),
-  ('a1000000-0000-4000-8000-0000000000in', 'intl', NULL, 'International', true)
+  ('a1000000-0000-4000-8000-0000000000e5', 'es', 'ES', 'Іспанія', true),
+  ('a1000000-0000-4000-8000-0000000000a0', 'ua', 'UA', 'Україна', true),
+  ('a1000000-0000-4000-8000-0000000000f0', 'intl', NULL, 'International', true)
 ON CONFLICT (slug) DO UPDATE
   SET
     country_code = EXCLUDED.country_code,
