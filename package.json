@@ -3,9 +3,18 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-ocr-assets.mjs",
     "dev": "vite",
+    "prebuild": "node scripts/copy-ocr-assets.mjs",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p . && tsc -p tsconfig.shared.json",
+    "lint": "eslint .",
+    "test": "node scripts/run-verify.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && node scripts/check-bundle.mjs",
+    "screens": "node e2e/screens.mjs http://localhost:4173 e2e-screens",
+    "e2e": "node e2e/auth-flow.mjs http://localhost:4173 && node e2e/calculator-flow.mjs http://localhost:4173 && node e2e/photo-flow.mjs http://localhost:4173 && node e2e/objects-flow.mjs http://localhost:4173 && node e2e/archive-flow.mjs http://localhost:4173 && node e2e/receipt-flow.mjs http://localhost:4173 && node e2e/finance-flow.mjs http://localhost:4173 && node e2e/documents-flow.mjs http://localhost:4173 && node e2e/share-flow.mjs http://localhost:4173 && node e2e/security-flow.mjs http://localhost:4173 && node e2e/billing-flow.mjs http://localhost:4173 && node e2e/i18n-flow.mjs http://localhost:4173 && node e2e/responsive-flow.mjs http://localhost:4173",
+    "test:db": "bash db-test/run.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.7",
@@ -28,6 +37,7 @@
     "@tiptap/react": "^3.31.0",
     "@tiptap/starter-kit": "^3.31.0",
     "date-fns": "^3.3.1",
+    "fflate": "^0.8.2",
     "framer-motion": "^11.0.8",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
@@ -44,15 +54,22 @@
     "zustand": "^4.5.7"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/react": "^18.2.64",
     "@types/react-dom": "^18.2.21",
     "@types/xlsx": "^0.0.35",
     "@vitejs/plugin-react": "^4.2.1",
     "autoprefixer": "^10.4.18",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "playwright": "^1.65.2",
     "postcss": "^8.4.35",
     "tailwindcss": "^3.4.1",
     "terser": "^5.46.1",
+    "tsx": "^4.23.15",
     "typescript": "^5.4.2",
+    "typescript-eslint": "^8.75.0",
     "vite": "^5.1.5"
   }
 }

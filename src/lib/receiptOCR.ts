@@ -1,6 +1,7 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import { createWorker } from 'tesseract.js';
 import { parseDateFromText } from './receiptDateParse';
+import { ocrWorkerOptions } from './ocrWorkerOptions';
 
 // Налаштування воркера pdf.js (обов'язково для браузерного середовища)
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
@@ -204,6 +205,7 @@ async function extractTextFromImage(file: File, onProgress?: ScanProgressCallbac
   onProgress?.(13, 'Завантаження OCR...');
   // eng+spa+deu: Spanish receipts (AGO months, TOTAL) + DE/EN fallbacks
   const worker = await createWorker('eng+spa+deu', 1, {
+    ...ocrWorkerOptions(),
     logger: (m: any) => {
       if (m.status === 'recognizing text') {
         onProgress?.(15 + Math.round(m.progress * 62), 'Розпізнаємо текст...');

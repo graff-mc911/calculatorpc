@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, FileText, Plus, Wallet, Wrench, X } from 'lucide-react';
+import { Banknote, FileText, Plus, Wallet, Wrench, X, type LucideIcon } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getLastProjectId } from '../lib/lastProject';
 import { listProjects, type Project } from '../lib/projectsApi';
@@ -20,7 +20,7 @@ const SHEET_ACTIONS: {
   id: SheetAction;
   label: string;
   hint: string;
-  Icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+  Icon: LucideIcon;
 }[] = [
   { id: 'work', label: 'Робота', hint: 'кількість · ціна', Icon: Wrench },
   { id: 'expense', label: 'Витрата', hint: 'сума → готово', Icon: Wallet },

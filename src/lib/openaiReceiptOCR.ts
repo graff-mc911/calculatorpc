@@ -267,6 +267,24 @@ function warningFromEdgeError(err: unknown): RecognizeReceiptWarning | undefined
  * Always runs on-device Tesseract in parallel and merges — AI alone often returns
  * empty merchant/total with optimistic confidence on Spanish tickets.
  */
+const OCR_MERGE_WAIT_MS = 8000;
+
+function withTimeout<T, F>(p: Promise<T>, ms: number, fallback: F): Promise<T | F> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(fallback), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      () => {
+        clearTimeout(t);
+        resolve(fallback);
+      },
+    );
+  });
+}
+
 export async function recognizeReceiptSmart(
   file: File,
   onProgress?: ScanProgressCallback,
@@ -288,7 +306,9 @@ export async function recognizeReceiptSmart(
     let ai = mapOpenAiToScanned(raw);
 
     onProgress?.(60, 'Merging on-device OCR…');
-    const tess = await tessPromise;
+    // On-device OCR only fills gaps; never let a slow/unreachable OCR (language data from CDN)
+    // hold back a finished AI result.
+    const tess = await withTimeout(tessPromise, OCR_MERGE_WAIT_MS, null);
 
     if (tess) {
       // Prefer full OCR dump so TOTAL / MERCADONA / TARJETA can fill AI gaps

@@ -13,22 +13,23 @@ import { QuickActionsProvider } from './components/QuickActionsContext';
 import { Loading } from './components/Loading';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { Home } from './pages/Home';
-import { Landing } from './pages/Landing';
-import { Invoices } from './pages/Invoices';
-import { Clients } from './pages/Clients';
-import { Account } from './pages/Account';
-import { Paywall } from './pages/Paywall';
-import { Language } from './pages/Language';
-import { Login } from './pages/Login';
-import { Signup } from './pages/Signup';
-import { PrivacyPolicy } from './pages/PrivacyPolicy';
-import { TermsOfService } from './pages/TermsOfService';
 import { DocumentMeta } from './components/DocumentMeta';
-import Settings from './pages/Settings';
-import Receipts from './pages/Receipts';
 import { initSyncManager, onSyncFlush } from './lib/syncManager';
 import { supabase } from './lib/supabase';
 
+// Route-level code splitting: only the shell + Home load up front (stage 18 performance budget).
+const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+const Landing = named(() => import('./pages/Landing'), 'Landing');
+const Invoices = named(() => import('./pages/Invoices'), 'Invoices');
+const Clients = named(() => import('./pages/Clients'), 'Clients');
+const Account = named(() => import('./pages/Account'), 'Account');
+const Paywall = named(() => import('./pages/Paywall'), 'Paywall');
+const Language = named(() => import('./pages/Language'), 'Language');
+const PrivacyPolicy = named(() => import('./pages/PrivacyPolicy'), 'PrivacyPolicy');
+const TermsOfService = named(() => import('./pages/TermsOfService'), 'TermsOfService');
+const Settings = lazy(() => import('./pages/Settings'));
+const Receipts = lazy(() => import('./pages/Receipts'));
 const InvoiceForm = lazy(() =>
   import('./pages/InvoiceForm').then((module) => ({ default: module.InvoiceForm }))
 );
@@ -50,6 +51,7 @@ const PdfCreator = lazy(() => import('./pages/PdfCreator'));
 const ScanReceipt = lazy(() => import('./pages/ScanReceipt'));
 const Prices = lazy(() => import('./pages/Prices'));
 const Calculator = lazy(() => import('./pages/Calculator'));
+const CalculatorPage = lazy(() => import('./features/calculator/CalculatorPage'));
 const Expenses = lazy(() => import('./pages/Expenses'));
 const Payments = lazy(() => import('./pages/Payments'));
 const Projects = lazy(() => import('./pages/Projects'));
@@ -57,6 +59,16 @@ const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
 const Owner = lazy(() => import('./pages/Owner'));
 const Contact = lazy(() => import('./pages/Contact'));
 const Chat = lazy(() => import('./pages/Chat'));
+const FinanceHome = lazy(() => import('./features/finance/FinanceHome'));
+const CalendarPage = lazy(() => import('./features/calendar/CalendarPage'));
+const ArchivePage = lazy(() => import('./features/archive/ArchivePage'));
+const ProfileHome = lazy(() => import('./features/profile/ProfileHome'));
+const PersonalProfilePage = lazy(() => import('./features/profile/PersonalProfilePage'));
+const SecurityPage = lazy(() => import('./features/auth/SecurityPage'));
+const LoginPage = lazy(() => import('./features/auth/LoginPage'));
+const SignupPage = lazy(() => import('./features/auth/SignupPage'));
+const ForgotPasswordPage = lazy(() => import('./features/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./features/auth/ResetPasswordPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -141,6 +153,8 @@ function AppContent() {
   const isPublicAuthPage =
     location.pathname === '/login' ||
     location.pathname === '/signup' ||
+    location.pathname === '/forgot-password' ||
+    location.pathname === '/reset-password' ||
     location.pathname === '/onboarding' ||
     location.pathname === '/privacy' ||
     location.pathname === '/terms';
@@ -180,8 +194,10 @@ function AppContent() {
         <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/onboarding" element={<Onboarding />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<Signup />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/privacy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsOfService />} />
             <Route path="/" element={<RootPage />} />
@@ -205,11 +221,13 @@ function AppContent() {
             <Route path="/receipt/:id" element={<ProtectedRoute><ReceiptForm /></ProtectedRoute>} />
             <Route path="/pdf-creator" element={<ProtectedRoute><PdfCreator /></ProtectedRoute>} />
             <Route path="/prices" element={<ProtectedRoute><Prices /></ProtectedRoute>} />
-            <Route path="/calculator" element={<ProtectedRoute><Calculator /></ProtectedRoute>} />
+            <Route path="/calculator" element={<ProtectedRoute><CalculatorPage /></ProtectedRoute>} />
+            <Route path="/calculator/quick" element={<ProtectedRoute><Calculator /></ProtectedRoute>} />
             <Route path="/expenses" element={<ProtectedRoute><Expenses /></ProtectedRoute>} />
             <Route path="/payments" element={<ProtectedRoute><Payments /></ProtectedRoute>} />
             <Route path="/projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
             <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetail /></ProtectedRoute>} />
+            <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
             <Route path="/contact" element={<ProtectedRoute><Contact /></ProtectedRoute>} />
             <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
             <Route path="/community" element={<Navigate to="/chat" replace />} />
@@ -224,6 +242,11 @@ function AppContent() {
               }
             />
 
+            <Route path="/finance" element={<ProtectedRoute><FinanceHome /></ProtectedRoute>} />
+            <Route path="/profile" element={<ProtectedRoute><ProfileHome /></ProtectedRoute>} />
+            <Route path="/profile/personal" element={<ProtectedRoute><PersonalProfilePage /></ProtectedRoute>} />
+            <Route path="/profile/security" element={<ProtectedRoute><SecurityPage /></ProtectedRoute>} />
+            <Route path="/profile/archive" element={<ProtectedRoute><ArchivePage /></ProtectedRoute>} />
             <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>} />
             <Route path="/language" element={<ProtectedRoute><Language /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />

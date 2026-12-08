@@ -1,11 +1,13 @@
+import { statusLabel, statusTone } from '../../core/projects/status';
+
 type Tone = 'draft' | 'active' | 'wait' | 'paid' | 'overdue' | 'muted';
 
 const TONE_STYLE: Record<Tone, { bg: string; fg: string }> = {
   draft: { bg: 'var(--cpc-line)', fg: 'var(--cpc-muted)' },
-  active: { bg: 'rgba(70, 110, 180, 0.28)', fg: '#9ec0f0' },
+  active: { bg: 'var(--cpc-badge-active-bg)', fg: 'var(--cpc-badge-active-fg)' },
   wait: { bg: 'var(--cpc-badge-wait-bg)', fg: 'var(--cpc-badge-wait-fg)' },
   paid: { bg: 'var(--cpc-badge-paid-bg)', fg: 'var(--cpc-badge-paid-fg)' },
-  overdue: { bg: 'rgba(180, 60, 60, 0.28)', fg: '#f0a0a0' },
+  overdue: { bg: 'var(--cpc-badge-overdue-bg)', fg: 'var(--cpc-badge-overdue-fg)' },
   muted: { bg: 'var(--cpc-line)', fg: 'var(--cpc-muted)' },
 };
 
@@ -27,19 +29,11 @@ export function CpcStatusBadge({ label, tone = 'muted' }: Props) {
 }
 
 export function projectStatusTone(status: string): Tone {
-  if (status === 'paid') return 'paid';
-  if (status === 'completed') return 'wait';
-  if (status === 'in_progress') return 'active';
-  if (status === 'draft') return 'draft';
-  return 'muted';
+  return statusTone(status);
 }
 
 export function projectStatusLabel(status: string): string {
-  if (status === 'paid') return 'Оплачено';
-  if (status === 'completed') return 'Очікує оплати';
-  if (status === 'in_progress') return 'В роботі';
-  if (status === 'draft') return 'Чернетка';
-  return status;
+  return statusLabel(status);
 }
 
 export function invoiceStatusTone(status: string): Tone {

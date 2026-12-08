@@ -22,52 +22,19 @@
 @tailwind utilities;
 
 :root {
-  --primary-orange: #c8794a;
-  --primary-orange-hover: #e0975f;
+  /* Legacy aliases → MAISTRO tokens (defined in styles/copper.css, theme-aware) */
+  --primary-orange: var(--m-accent);
+  --primary-orange-hover: var(--m-accent-strong);
 
-  --glass-bg: rgba(32, 36, 43, 0.85);
-  --glass-border: #2f353e;
-  --glass-hover: rgba(32, 36, 43, 0.95);
+  --glass-bg: var(--m-card);
+  --glass-border: var(--m-line);
+  --glass-hover: var(--m-card);
 
-  --input-bg: #15181d;
-  --input-border: #2f353e;
+  --input-bg: var(--m-bg);
+  --input-border: var(--m-line);
 
-  --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-  --shadow-glass-hover: 0 12px 40px 0 rgba(0, 0, 0, 0.5);
-
-  --cpc-bg: #12151a;
-  --cpc-card: #1c2128;
-  --cpc-line: #2a313a;
-  --cpc-copper: #c8794a;
-  --cpc-copper-light: #e0975f;
-  --cpc-text: #ebe5db;
-  --cpc-muted: #9a958c;
-  --cpc-on-copper: #1b120c;
-  --cpc-page: #0b0d10;
-  /* Keep shell tokens after Tailwind so desktop widths always win */
-  --cpc-shell-max: 430px;
-  --cpc-top-offset: 56px;
-  --cpc-bottom-offset: 152px;
-}
-
-@media (min-width: 768px) {
-  :root {
-    --cpc-shell-max: 720px;
-  }
-}
-
-@media (min-width: 1024px) {
-  :root {
-    --cpc-shell-max: 980px;
-    --cpc-top-offset: 112px;
-    --cpc-bottom-offset: 24px;
-  }
-}
-
-@media (min-width: 1280px) {
-  :root {
-    --cpc-shell-max: 1120px;
-  }
+  --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.25);
+  --shadow-glass-hover: 0 12px 40px 0 rgba(0, 0, 0, 0.35);
 }
 
 * {

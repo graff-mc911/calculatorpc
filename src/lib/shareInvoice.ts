@@ -1,3 +1,4 @@
+import { signedFileUrl } from './signedUrl';
 /**
  * Share or download invoice PDF(s) via Web Share API with download fallback.
  */
@@ -134,7 +135,7 @@ export function downloadPdfFiles(files: Array<{ blob: Blob; fileName: string }>)
 }
 
 export async function fetchPdfBlob(url: string): Promise<Blob> {
-  const response = await fetch(url);
+  const response = await fetch(await signedFileUrl(url));
   if (!response.ok) {
     throw new Error(`Failed to fetch PDF (${response.status})`);
   }

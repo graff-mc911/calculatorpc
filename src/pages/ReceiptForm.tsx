@@ -10,6 +10,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { AnimatePresence, motion } from 'framer-motion';
 import { downloadReceiptPDF } from '../lib/receiptPdfGenerator';
 import { useToastContext } from '../contexts/ToastContext';
+import { useSignedUrl } from '../lib/signedUrl';
 
 //
 // ОПИС СТРУКТУРИ ФОРМИ
@@ -730,6 +731,9 @@ export default function ReceiptForm() {
     (formData.link_mode !== 'client' || !!formData.client_id) &&
     (formData.link_mode !== 'invoice' || (!!formData.client_id && !!formData.invoice_id));
 
+  // Підписане посилання: скани зберігаються в приватному сховищі
+  const originalFileSrc = useSignedUrl(formData.original_file_url);
+
   // Перевірка, чи файл є зображенням
   const isImageUrl =
     formData.original_file_url &&
@@ -833,7 +837,7 @@ export default function ReceiptForm() {
               onClick={() => setShowOriginalImage(true)}
             >
               <img
-                src={formData.original_file_url}
+                src={originalFileSrc || undefined}
                 alt="Original document"
                 className="w-full object-contain bg-white"
                 style={{ maxHeight: 340 }}
@@ -1202,7 +1206,7 @@ export default function ReceiptForm() {
               onClick={(e) => e.stopPropagation()}
             >
               <img
-                src={formData.original_file_url}
+                src={originalFileSrc || undefined}
                 alt="Original document"
                 className="max-w-full rounded-lg shadow-2xl"
                 style={{ minWidth: '100%', objectFit: 'contain' }}

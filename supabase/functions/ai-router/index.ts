@@ -1,0 +1,55 @@
+// Single entry point to AI for the whole app. Secrets: OPENAI_API_KEY, AI_MODEL (default gpt-5-mini).
+import { createClient } from "npm:@supabase/supabase-js@2.100.0";
+import { corsHeaders, json } from "../_shared/cors.ts";
+import { OpenAiProvider } from "../_shared/ai/openai.ts";
+import { handleAiRequest } from "../_shared/ai/router.ts";
+import { planFromSubscription } from "../_shared/ai/limits.ts";
+
+const MAX_BODY_BYTES = 20 * 1024 * 1024;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(req) });
+  if (req.method !== "POST") return json(req, { error: "method_not_allowed" }, 405);
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return json(req, { error: "too_large" }, 413);
+
+  const apiKey = Deno.env.get("OPENAI_API_KEY");
+  if (!apiKey) return json(req, { error: "ai_not_configured" }, 503);
+
+  const url = Deno.env.get("SUPABASE_URL")!;
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return json(req, { error: "unauthorized" }, 401);
+  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const { data: { user }, error } = await admin.auth.getUser(jwt);
+  if (error || !user) return json(req, { error: "unauthorized" }, 401);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return json(req, { error: "bad_json" }, 400);
+  }
+
+  const { data: sub } = await admin.from("subscriptions").select("status, trial_end").eq("user_id", user.id).maybeSingle();
+  const { data: counters, error: cErr } = await admin.rpc("ai_usage_counters", { p_owner: user.id });
+  if (cErr) {
+    console.error("ai_usage_counters failed", cErr.code);
+    return json(req, { error: "usage_unavailable" }, 503);
+  }
+  const c = Array.isArray(counters) ? counters[0] : counters;
+
+  const out = await handleAiRequest(body, {
+    provider: new OpenAiProvider(apiKey, Deno.env.get("AI_MODEL") || "gpt-5-mini"),
+    plan: planFromSubscription(sub?.status, sub?.trial_end ?? null),
+    counters: {
+      lastMinute: Number(c?.last_minute ?? 0),
+      today: Number(c?.today ?? 0),
+      monthCostMicros: Number(c?.month_cost_micros ?? 0),
+    },
+    recordUsage: async (u) => {
+      // Metadata only — never the prompt, images or answer.
+      const { error: insErr } = await admin.from("ai_usage").insert({ owner_id: user.id, ...u });
+      if (insErr) console.error("ai_usage insert failed", insErr.code);
+    },
+  });
+  return json(req, out.body, out.status);
+});

@@ -51,9 +51,9 @@ export type InvoiceTableItem = {
 
 function isSectionRow(item: {
   description?: string;
-  quantity?: number;
-  price?: number;
-  total?: number;
+  quantity?: string | number | null;
+  price?: string | number | null;
+  total?: number | null;
   is_section?: boolean;
 }): boolean {
   if (item.is_section) return true;

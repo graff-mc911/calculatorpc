@@ -4,3 +4,6 @@ node_modules/
 dist/
 .worktrees/
 _icons_pack/
+dist-verify/
+e2e-screens/
+public/vendor/

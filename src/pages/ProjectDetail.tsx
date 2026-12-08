@@ -74,6 +74,9 @@ import {
 } from '../lib/priceCatalog';
 import { translateUnit } from '../lib/languages';
 import { supabase } from '../lib/supabase';
+import { withoutTrashed } from '../lib/clientsApi';
+import { ObjectWorkflowCard } from '../features/objects/ObjectWorkflowCard';
+import { ShareButton } from '../components/share/ShareButton';
 
 type Sheet = null | 'work' | 'expense' | 'prepayment' | 'pdf' | 'menu' | 'linkInvoice';
 
@@ -160,11 +163,11 @@ export default function ProjectDetail() {
       if (!uid) return [];
       const { data, error: err } = await supabase
         .from('clients')
-        .select('id, name, address')
+        .select('*')
         .eq('user_id', uid)
         .order('name');
       if (err) return [];
-      return data || [];
+      return withoutTrashed(data || []);
     },
   });
 
@@ -582,24 +585,79 @@ export default function ProjectDetail() {
     onError: onSchemaErr,
   });
 
+  const pdfLabels = () => ({
+      estimateTitle: t('projectPdfTitle') || 'Estimate',
+      internalTitle: t('projectPdfInternalTitle') || 'Internal cost report',
+      client: t('clientName'),
+      address: t('address'),
+      works: t('projectWorks') || 'Works',
+      qty: t('quantity'),
+      unit: t('unit'),
+      unitPrice: t('price'),
+      total: t('total') || 'Total',
+      estimateTotal: t('projectEstimate') || 'Estimate',
+      received: t('projectReceived') || 'Received',
+      balanceDue: t('projectBalanceDue') || 'Balance due',
+      overpayment: t('projectOverpayment') || 'Overpayment',
+      expenses: t('projectExpenses') || 'Expenses',
+      projectedProfit: t('projectProfit') || 'Projected profit',
+      margin: t('projectMargin') || 'Маржа',
+      prepayments: t('projectPrepayments') || 'Prepayments',
+      ungrouped: t('projectUngrouped') || 'General',
+      date: t('date'),
+      note: t('notes'),
+      category: t('category') || 'Category',
+    });
+
+  const loadCompany = async (): Promise<Record<string, unknown>> => {
+    let company: Record<string, unknown> = {
+      company_name: 'MAISTRO',
+      company_address: '',
+      company_phone: '',
+      company_email: '',
+    };
+    if (!bundle) return company;
+    const { data } = await supabase
+      .from('company_profile')
+      .select('*')
+      .eq('user_id', bundle.project.user_id)
+      .maybeSingle();
+    if (data) {
+      const { toPdfCompany } = await import('../lib/companyProfile');
+      company = toPdfCompany(data);
+    }
+    return company;
+  };
+
+  const docsMut = useMutation({
+    mutationFn: async (kind: 'act' | 'zip') => {
+      if (!bundle) throw new Error('NO_PROJECT');
+      const company = await loadCompany();
+      const docs = await import('../lib/projectDocs');
+      const { saveFile } = await import('../lib/saveFile');
+      if (kind === 'act') {
+        const act = await docs.buildActPdf(bundle, company, { lang: language });
+        saveFile(act.blob, act.fileName);
+        return 'Акт завантажено';
+      }
+      const { generateProjectEstimatePdf } = await import('../lib/projectPdf');
+      const est = await generateProjectEstimatePdf({ ...bundle, company, mode: 'client', labels: pdfLabels() });
+      const pkg = await docs.buildObjectPackage(bundle, company, est.output('blob'), undefined, language);
+      saveFile(pkg.blob, pkg.fileName);
+      return pkg.skipped.length ? `Пакет завантажено (не включено: ${pkg.skipped.length})` : 'Пакет документів завантажено';
+    },
+    onSuccess: (msg) => {
+      setSheet(null);
+      showSuccess(msg);
+    },
+    onError: (e) =>
+      showError((e as Error).message === 'NO_WORKS' ? 'Для акта додайте роботи з кількістю й ціною' : 'Не вдалося створити документ'),
+  });
+
   const pdfMut = useMutation({
     mutationFn: async (mode: ProjectPdfMode) => {
       if (!bundle) throw new Error('NO_PROJECT');
-      let company: Record<string, unknown> = {
-        company_name: 'Construction Project Calculator',
-        company_address: '',
-        company_phone: '',
-        company_email: '',
-      };
-      const { data } = await supabase
-        .from('company_profile')
-        .select('*')
-        .eq('user_id', bundle.project.user_id)
-        .maybeSingle();
-      if (data) {
-        const { toPdfCompany } = await import('../lib/companyProfile');
-        company = toPdfCompany(data);
-      }
+      const company = await loadCompany();
       return shareProjectEstimatePdf({
         project: bundle.project,
         workItems: bundle.workItems,
@@ -607,29 +665,7 @@ export default function ProjectDetail() {
         prepayments: bundle.prepayments,
         company,
         mode,
-        labels: {
-          estimateTitle: t('projectPdfTitle') || 'Estimate',
-          internalTitle: t('projectPdfInternalTitle') || 'Internal cost report',
-          client: t('clientName'),
-          address: t('address'),
-          works: t('projectWorks') || 'Works',
-          qty: t('quantity'),
-          unit: t('unit'),
-          unitPrice: t('price'),
-          total: t('total') || 'Total',
-          estimateTotal: t('projectEstimate') || 'Estimate',
-          received: t('projectReceived') || 'Received',
-          balanceDue: t('projectBalanceDue') || 'Balance due',
-          overpayment: t('projectOverpayment') || 'Overpayment',
-          expenses: t('projectExpenses') || 'Expenses',
-          projectedProfit: t('projectProfit') || 'Projected profit',
-          margin: t('projectMargin') || 'Маржа',
-          prepayments: t('projectPrepayments') || 'Prepayments',
-          ungrouped: t('projectUngrouped') || 'General',
-          date: t('date'),
-          note: t('notes'),
-          category: t('category') || 'Category',
-        },
+        labels: pdfLabels(),
       });
     },
     onSuccess: (result) => {
@@ -645,8 +681,8 @@ export default function ProjectDetail() {
 
   const deleteMut = useMutation({
     mutationFn: () => deleteProject(id),
-    onSuccess: () => {
-      showSuccess(t('projectDeleted') || 'Deleted');
+    onSuccess: (r) => {
+      showSuccess(r.permanent ? 'Об’єкт видалено' : 'Об’єкт переміщено в кошик (Профіль → Архів)');
       navigate('/projects');
     },
     onError: onSchemaErr,
@@ -892,6 +928,8 @@ export default function ProjectDetail() {
           </div>
         </div>
       )}
+
+      <ObjectWorkflowCard project={project} />
 
       {/* ФІНАНСОВИЙ БЛОК */}
       <div className="cpc-card mb-3">
@@ -1309,9 +1347,10 @@ export default function ProjectDetail() {
                       {paidAmt > 0 ? ` · оплачено ${formatCompact(paidAmt, currency)}` : ''}
                     </p>
                   </div>
-                  <CpcStatusBadge tone={invoiceStatusTone(status)}>
-                    {invoiceStatusLabel(status)}
-                  </CpcStatusBadge>
+                  <CpcStatusBadge
+                    tone={invoiceStatusTone(status)}
+                    label={invoiceStatusLabel(status)}
+                  />
                 </button>
               );
             })}
@@ -1529,7 +1568,7 @@ export default function ProjectDetail() {
                   <Button
                     className="w-full min-h-[48px] !bg-red-500/20 !text-red-200"
                     onClick={() => {
-                      if (window.confirm(t('projectDeleteConfirm') || 'Видалити об’єкт?')) {
+                      if (window.confirm('Перемістити об’єкт у кошик? Його можна буде відновити в Профіль → Архів.')) {
                         deleteMut.mutate();
                       }
                     }}
@@ -1556,6 +1595,33 @@ export default function ProjectDetail() {
                     onClick={() => pdfMut.mutate('internal')}
                   >
                     Внутрішній звіт
+                  </Button>
+                  <Button
+                    className="w-full min-h-[48px]"
+                    style={{ background: 'var(--cpc-bg)', color: 'var(--cpc-text)' }}
+                    disabled={docsMut.isPending}
+                    onClick={() => docsMut.mutate('act')}
+                  >
+                    Акт виконаних робіт
+                  </Button>
+                  <ShareButton
+                    className="w-full min-h-[48px] rounded-xl flex items-center justify-center gap-2 font-medium border-0"
+                    style={{ background: 'var(--cpc-bg)', color: 'var(--cpc-text)' }}
+                    label="Поділитися актом"
+                    make={async () => {
+                      if (!bundle) throw new Error('NO_PROJECT');
+                      const { buildActPdf } = await import('../lib/projectDocs');
+                      const act = await buildActPdf(bundle, await loadCompany(), { lang: language });
+                      return { blob: act.blob, fileName: act.fileName, title: `Акт: ${bundle.project.name}` };
+                    }}
+                  />
+                  <Button
+                    className="w-full min-h-[48px]"
+                    style={{ background: 'var(--cpc-bg)', color: 'var(--cpc-text)' }}
+                    disabled={docsMut.isPending}
+                    onClick={() => docsMut.mutate('zip')}
+                  >
+                    {docsMut.isPending ? 'Готуємо документи…' : 'Усі документи (ZIP)'}
                   </Button>
                 </div>
               )}

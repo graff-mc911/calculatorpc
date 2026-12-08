@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**']
   pull_request:
 
 jobs:
@@ -19,4 +19,41 @@ jobs:
         run: |
           test -s src/components/invoice/Din5008InvoiceDocument.tsx
           grep -q 'export const InvoiceDocument' src/components/invoice/Din5008InvoiceDocument.tsx
-      - run: npm run build
+      - name: TypeScript
+        run: npm run typecheck
+      - name: ESLint
+        run: npm run lint
+      - name: Tests (verify scripts)
+        run: npm test
+      - name: DB migrations + RLS tests (throwaway Postgres)
+        run: |
+          ls /usr/lib/postgresql/*/bin/initdb >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq postgresql)
+          bash db-test/run.sh
+          bash db-test/run-drift.sh
+      - name: Production build
+        # UI tests intercept this host with a mock; no real backend is contacted.
+        env:
+          VITE_SUPABASE_URL: https://dnqudrucyypmfuskyfjw.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-mock-anon-key
+        run: npm run build
+      - name: Performance budget (first-load JS)
+        run: node scripts/check-bundle.mjs
+      - name: Install Chromium for UI tests
+        run: npx playwright install --with-deps chromium
+      - name: UI tests (mocked Supabase)
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173 >/dev/null && break; sleep 1; done
+          node e2e/auth-flow.mjs http://localhost:4173
+          node e2e/calculator-flow.mjs http://localhost:4173
+          node e2e/photo-flow.mjs http://localhost:4173
+          node e2e/objects-flow.mjs http://localhost:4173
+          node e2e/archive-flow.mjs http://localhost:4173
+          node e2e/receipt-flow.mjs http://localhost:4173
+          node e2e/finance-flow.mjs http://localhost:4173
+          node e2e/documents-flow.mjs http://localhost:4173
+          node e2e/share-flow.mjs http://localhost:4173
+          node e2e/security-flow.mjs http://localhost:4173
+          node e2e/billing-flow.mjs http://localhost:4173
+          node e2e/i18n-flow.mjs http://localhost:4173
+          node e2e/responsive-flow.mjs http://localhost:4173

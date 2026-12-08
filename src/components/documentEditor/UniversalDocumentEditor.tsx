@@ -121,9 +121,9 @@ export const UniversalDocumentEditor: React.FC<Props> = ({ onClose, initialDocum
   });
 
   useEffect(() => {
-    if (editor && activeTextBlock) {
+    if (editor && activeTextBlock && activeTextBlock.type === 'text') {
       const html = activeTextBlock.html;
-      if (html !== editor.getHTML()) editor.commands.setContent(html, false);
+      if (html !== editor.getHTML()) editor.commands.setContent(html, { emitUpdate: false });
     }
   }, [activeBlockId, activeSectionId, activeSlideId, activeChapterId, editor]);
 

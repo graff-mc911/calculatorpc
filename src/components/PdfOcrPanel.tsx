@@ -4,6 +4,7 @@ import { Loader2, ScanText, Upload } from 'lucide-react';
 import type { UniversalDocument } from '../lib/documentEditor/types';
 import { createDocumentFromText } from '../lib/documentEditor/templates';
 import { getPdfPageCount, renderPdfPageToDataUrl } from '../lib/documentEditor/pdfTools';
+import { ocrWorkerOptions } from '../lib/ocrWorkerOptions';
 
 interface Props {
   onOpenInEditor: (doc: UniversalDocument) => void;
@@ -37,6 +38,7 @@ export const PdfOcrPanel: React.FC<Props> = ({ onOpenInEditor }) => {
 
     try {
       const worker = await createWorker('ukr+eng', 1, {
+        ...ocrWorkerOptions(),
         logger: (m) => {
           if (m.status) setStatus(m.status);
           if (typeof m.progress === 'number') setProgress(Math.round(m.progress * 100));

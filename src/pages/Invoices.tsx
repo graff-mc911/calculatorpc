@@ -13,6 +13,7 @@ import {
   Check,
   FileSpreadsheet,
   Share2,
+  Clock,
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { CpcFilterChips } from '../components/cpc/CpcFilterChips';
@@ -46,6 +47,7 @@ import {
   storeInvoiceImportDraft,
 } from '../lib/invoiceImportFromFile';
 import { listProjects, type Project } from '../lib/projectsApi';
+import { openStoredFile } from '../lib/signedUrl';
 
 /**
  * Назва bucket у Supabase Storage для завантажених зовнішніх PDF.
@@ -1568,11 +1570,7 @@ export const Invoices: React.FC = () => {
                     className="flex-1 flex items-center gap-2 text-left bg-transparent border-0 min-w-0 p-0"
                     onClick={() => {
                       if (isUploaded && invoice.uploaded_pdf_url) {
-                        window.open(
-                          invoice.uploaded_pdf_url as string,
-                          '_blank',
-                          'noopener,noreferrer'
-                        );
+                        void openStoredFile(invoice.uploaded_pdf_url as string);
                       } else {
                         navigate(`/invoices/${invoice.id}/view`);
                       }

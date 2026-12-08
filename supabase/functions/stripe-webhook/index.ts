@@ -1,80 +1,54 @@
+// Stripe → subscriptions. Signature-verified, idempotent (stripe_events), order-independent
+// (always re-reads the subscription from Stripe). Logic: ../_shared/billing/billing.ts
 import Stripe from "npm:stripe@14.25.0";
 import { createClient } from "npm:@supabase/supabase-js@2.49.8";
+import { handleStripeEvent, stripeKeyCheck, type StripeEventLike, type StripeSubscriptionLike } from "../_shared/billing/billing.ts";
 
-const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
-  apiVersion: "2024-06-20",
-});
+const env = (k: string) => Deno.env.get(k);
 
 Deno.serve(async (req) => {
-  const body = await req.text();
-  const signature = req.headers.get("stripe-signature");
-
-  try {
-    const event = await stripe.webhooks.constructEventAsync(
-      body,
-      signature!,
-      Deno.env.get("STRIPE_WEBHOOK_SECRET")!
-    );
-
-    const admin = createClient(
-      Deno.env.get("SUPABASE_URL")!,
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
-    );
-
-    if (event.type === "checkout.session.completed") {
-      const session = event.data.object as Stripe.Checkout.Session;
-      const userId = session.metadata?.supabase_user_id ?? session.client_reference_id ?? null;
-      const plan = session.metadata?.plan ?? null;
-
-      if (userId && session.subscription) {
-        const subscription = await stripe.subscriptions.retrieve(
-          String(session.subscription)
-        );
-
-        await admin.from("subscriptions").upsert({
-          user_id: userId,
-          stripe_subscription_id: subscription.id,
-          stripe_customer_id: String(session.customer),
-          status: subscription.status,
-          plan,
-          current_period_end: subscription.current_period_end
-            ? new Date(subscription.current_period_end * 1000).toISOString()
-            : null,
-          trial_end: subscription.trial_end
-            ? new Date(subscription.trial_end * 1000).toISOString()
-            : null,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: "user_id" });
-      }
-    } else if (
-      event.type === "customer.subscription.created" ||
-      event.type === "customer.subscription.updated" ||
-      event.type === "customer.subscription.deleted"
-    ) {
-      const subscription = event.data.object as Stripe.Subscription;
-      const userId = subscription.metadata?.supabase_user_id ?? null;
-      const plan = subscription.metadata?.plan ?? null;
-
-      if (userId) {
-        await admin.from("subscriptions").upsert({
-          user_id: userId,
-          stripe_subscription_id: subscription.id,
-          status: subscription.status,
-          plan,
-          current_period_end: subscription.current_period_end
-            ? new Date(subscription.current_period_end * 1000).toISOString()
-            : null,
-          trial_end: subscription.trial_end
-            ? new Date(subscription.trial_end * 1000).toISOString()
-            : null,
-          cancel_at_period_end: subscription.cancel_at_period_end,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: "user_id" });
-      }
-    }
-
-    return new Response("ok", { status: 200 });
-  } catch (error) {
-    return new Response(error.message ?? "Webhook error", { status: 400 });
+  if (req.method !== "POST") return new Response("method_not_allowed", { status: 405 });
+  const keyCheck = stripeKeyCheck(env);
+  const secret = env("STRIPE_WEBHOOK_SECRET");
+  if (!keyCheck.ok || !secret) {
+    // 500 → Stripe keeps retrying until the owner finishes configuration; nothing is lost.
+    return new Response(keyCheck.ok ? "webhook_secret_missing" : keyCheck.error, { status: 500 });
   }
+  const stripe = new Stripe(keyCheck.key, { apiVersion: "2024-06-20" });
+
+  const signature = req.headers.get("stripe-signature");
+  if (!signature) return new Response("missing_signature", { status: 400 });
+  const body = await req.text(); // raw body is required for the signature check
+  let event: StripeEventLike;
+  try {
+    event = (await stripe.webhooks.constructEventAsync(body, signature, secret)) as unknown as StripeEventLike;
+  } catch {
+    return new Response("bad_signature", { status: 400 });
+  }
+
+  const admin = createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const result = await handleStripeEvent(event, {
+    env,
+    async claimEvent(id, type) {
+      const { data, error } = await admin.rpc("maistro_claim_stripe_event", { p_id: id, p_type: type });
+      if (error) throw new Error(`claim: ${error.message}`);
+      return data === true;
+    },
+    async finishEvent(id, ok, error) {
+      await admin.rpc("maistro_finish_stripe_event", { p_id: id, p_ok: ok, p_error: error ?? null });
+    },
+    async retrieveSubscription(id) {
+      return (await stripe.subscriptions.retrieve(id)) as unknown as StripeSubscriptionLike;
+    },
+    async userIdForCustomer(customerId) {
+      const { data } = await admin.from("subscriptions").select("user_id").eq("stripe_customer_id", customerId).maybeSingle();
+      return (data?.user_id as string | undefined) ?? null;
+    },
+    async upsertSubscription(row) {
+      const { error } = await admin.from("subscriptions").upsert(row, { onConflict: "user_id" });
+      if (error) throw new Error(`upsert: ${error.message}`);
+    },
+  }).catch(() => ({ status: 500, body: "retry" }));
+
+  return new Response(result.body, { status: result.status });
 });

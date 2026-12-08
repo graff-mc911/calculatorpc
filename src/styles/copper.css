@@ -1,18 +1,38 @@
 /* CPC visual specification — tokens from strict screenshot reference */
 :root {
-  --cpc-bg: #12151a;
-  --cpc-card: #1c2128;
-  --cpc-line: #2a313a;
-  --cpc-copper: #c8794a;
-  --cpc-copper-light: #e0975f;
-  --cpc-text: #ebe5db;
-  --cpc-muted: #9a958c;
-  --cpc-on-copper: #1b120c;
-  --cpc-page: #0b0d10;
-  --cpc-badge-wait-bg: #3b2819;
-  --cpc-badge-wait-fg: #e8a56d;
-  --cpc-badge-paid-bg: #1d3326;
-  --cpc-badge-paid-fg: #7ad9a0;
+  /* MAISTRO palette (ТЗ етап 3). Legacy --cpc-* names kept so old pages restyle automatically. */
+  --m-bg: #141618;
+  --m-card: #22262b;
+  --m-line: #30353c;
+  --m-accent: #e99a44;
+  --m-accent-strong: #f0aa5c;
+  --m-on-accent: #1a1206;
+  --m-success: #39b980;
+  --m-danger: #e5484d;
+  --m-text: #ffffff;
+  --m-muted: #9aa0a8;
+  --m-page: #0f1113;
+  /* Tailwind `white` utilities (text-white, bg-white/10 …) resolve to this RGB triplet */
+  --m-fg-rgb: 255 255 255;
+
+  --cpc-bg: var(--m-bg);
+  --cpc-card: var(--m-card);
+  --cpc-line: var(--m-line);
+  --cpc-copper: var(--m-accent);
+  --cpc-copper-light: var(--m-accent-strong);
+  --cpc-text: var(--m-text);
+  --cpc-muted: var(--m-muted);
+  --cpc-on-copper: var(--m-on-accent);
+  --cpc-page: var(--m-page);
+  --cpc-badge-wait-bg: #3d2a14;
+  --cpc-badge-wait-fg: #f0aa5c;
+  --cpc-badge-paid-bg: #173327;
+  --cpc-badge-paid-fg: #5fd3a0;
+  --cpc-badge-active-bg: rgba(70, 110, 180, 0.28);
+  --cpc-badge-active-fg: #9ec0f0;
+  --cpc-badge-overdue-bg: rgba(229, 72, 77, 0.22);
+  --cpc-badge-overdue-fg: #f4a3a6;
+  color-scheme: dark;
   --cpc-radius-card: 14px;
   --cpc-radius-btn: 10px;
   --cpc-radius-chip: 999px;
@@ -22,7 +42,32 @@
   /* MobileTopNav content row (~52) — safe-area added in .cpc-app-main */
   --cpc-top-offset: 56px;
   /* QuickActions (~56) + tab bar (~60) — safe-area added in .cpc-app-main */
-  --cpc-bottom-offset: 152px;
+  --cpc-bottom-offset: 76px;
+}
+
+/* Light theme: same structure, inverted surfaces. Accent darkened for text contrast on white. */
+:root[data-theme='light'] {
+  --m-bg: #f4f5f7;
+  --m-card: #ffffff;
+  --m-line: #dfe2e6;
+  --m-accent: #e99a44;
+  --m-accent-strong: #b8691b;
+  --m-on-accent: #1a1206;
+  --m-success: #1f9466;
+  --m-danger: #d13438;
+  --m-text: #141618;
+  --m-muted: #5f6670;
+  --m-page: #e9ebee;
+  --m-fg-rgb: 20 22 24;
+  --cpc-badge-wait-bg: #fbe7cf;
+  --cpc-badge-wait-fg: #8a4a0c;
+  --cpc-badge-paid-bg: #d6f2e5;
+  --cpc-badge-paid-fg: #146446;
+  --cpc-badge-active-bg: #dce8fb;
+  --cpc-badge-active-fg: #1f4f99;
+  --cpc-badge-overdue-bg: #fbdcdd;
+  --cpc-badge-overdue-fg: #a1262a;
+  color-scheme: light;
 }
 
 @media (min-width: 768px) {
@@ -34,7 +79,7 @@
 @media (min-width: 1024px) {
   :root {
     --cpc-shell-max: 980px;
-    --cpc-top-offset: 112px; /* desktop top nav + quick actions */
+    --cpc-top-offset: 64px; /* desktop top nav (+48px when quick actions shown) */
     --cpc-bottom-offset: 24px;
   }
 }
@@ -46,6 +91,141 @@
 }
 
 @layer components {
+  .m-hero {
+    background: var(--m-card);
+    border: 1px solid var(--m-line);
+    border-radius: 16px;
+    padding: 16px;
+  }
+
+  .m-action {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 96px;
+    padding: 10px 6px;
+    border-radius: 16px;
+    border: 1px solid var(--m-line);
+    background: var(--m-card);
+    color: var(--m-text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    cursor: pointer;
+  }
+
+  .m-action--accent {
+    background: var(--m-accent);
+    border-color: var(--m-accent);
+    color: var(--m-on-accent);
+  }
+
+  .m-action--success {
+    background: var(--m-success);
+    border-color: var(--m-success);
+    color: #ffffff;
+  }
+
+  .m-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 14px;
+    background: var(--m-card);
+    color: var(--m-text);
+    border: 0;
+    border-bottom: 1px solid var(--m-line);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .m-row:last-child {
+    border-bottom: 0;
+  }
+
+  .m-input {
+    width: 100%;
+    min-height: 50px;
+    padding: 0 14px;
+    font-size: 16px; /* ≥16px: no iOS zoom on focus */
+    background: var(--m-card);
+    color: var(--m-text);
+    border: 1px solid var(--m-line);
+    border-radius: 12px;
+    outline: none;
+  }
+
+  .m-input:focus {
+    border-color: var(--m-accent);
+  }
+
+  .m-label {
+    display: block;
+    font-size: 13px;
+    color: var(--m-muted);
+    margin-bottom: 6px;
+  }
+
+  .m-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 16px;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    border: 1px solid var(--m-line);
+    background: var(--m-card);
+    color: var(--m-text);
+    cursor: pointer;
+  }
+
+  .m-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .m-btn--accent {
+    background: var(--m-accent);
+    border-color: var(--m-accent);
+    color: var(--m-on-accent);
+  }
+
+  .m-btn--danger {
+    background: transparent;
+    border-color: var(--m-danger);
+    color: var(--m-danger);
+  }
+
+  .m-alert {
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 14px;
+    border: 1px solid var(--m-danger);
+    color: var(--m-danger);
+    background: color-mix(in srgb, var(--m-danger) 10%, transparent);
+  }
+
+  .m-alert--ok {
+    border-color: var(--m-success);
+    color: var(--m-success);
+    background: color-mix(in srgb, var(--m-success) 10%, transparent);
+  }
+
+  .m-group {
+    border: 1px solid var(--m-line);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
   .cpc-page {
     @apply min-h-screen w-full mx-auto min-w-0;
     max-width: var(--cpc-shell-max);
@@ -306,5 +486,16 @@
     border: 1px solid var(--cpc-line);
     color: var(--cpc-copper-light);
     text-decoration: none;
+  }
+}
+
+/* Quick-actions strip is shown only inside an object; extra bottom room then. */
+:root[data-quickbar='1'] {
+  --cpc-bottom-offset: 140px;
+}
+@media (min-width: 1024px) {
+  :root[data-quickbar='1'] {
+    --cpc-bottom-offset: 24px;
+    --cpc-top-offset: 112px;
   }
 }

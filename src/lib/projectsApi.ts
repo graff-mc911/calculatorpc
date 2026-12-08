@@ -1,14 +1,15 @@
 import { supabase } from './supabase';
 import type { ExpenseCategory } from './expenseCategories';
+import {
+  OBJECT_STATUSES,
+  legacyStatusFor,
+  type ObjectStatus,
+  type StoredObjectStatus,
+} from '../core/projects/status';
 
-export type ProjectStatus = 'draft' | 'in_progress' | 'completed' | 'paid';
+export type ProjectStatus = StoredObjectStatus;
 
-export const PROJECT_STATUSES: ProjectStatus[] = [
-  'draft',
-  'in_progress',
-  'completed',
-  'paid',
-];
+export const PROJECT_STATUSES: readonly ObjectStatus[] = OBJECT_STATUSES;
 
 export type Project = {
   id: string;
@@ -21,6 +22,11 @@ export type Project = {
   status: ProjectStatus;
   expense_budget: number;
   notes: string | null;
+  /** Added by migration 20261208120000; undefined on older databases. */
+  start_date?: string | null;
+  end_date?: string | null;
+  status_changed_at?: string | null;
+  deleted_at?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -110,7 +116,8 @@ export async function listProjects(): Promise<Project[]> {
     if (isMissingRelation(error)) throw new ProjectsSchemaMissingError();
     throw error;
   }
-  return (data || []) as Project[];
+  // objects in the trash are shown only in Profile → Archive
+  return ((data || []) as Project[]).filter((p) => !p.deleted_at);
 }
 
 export async function createProject(input: {
@@ -159,6 +166,8 @@ export async function updateProject(
       | 'status'
       | 'expense_budget'
       | 'notes'
+      | 'start_date'
+      | 'end_date'
     >
   >
 ): Promise<Project> {
@@ -178,33 +187,86 @@ export async function updateProject(
   return data as Project;
 }
 
-export async function deleteProject(id: string): Promise<void> {
-  const uid = await requireUserId();
-  const { error } = await supabase.from('projects').delete().eq('id', id).eq('user_id', uid);
-  if (error) {
-    if (isMissingRelation(error)) throw new ProjectsSchemaMissingError();
-    throw error;
+export class StatusNeedsMigrationError extends Error {
+  constructor() {
+    super('STATUS_NEEDS_MIGRATION');
+    this.name = 'StatusNeedsMigrationError';
   }
 }
 
-/** Delete one or many projects owned by the current user. */
-export async function deleteProjects(ids: string[]): Promise<void> {
-  const unique = [...new Set(ids.filter(Boolean))];
-  if (unique.length === 0) return;
-  if (unique.length === 1) {
-    await deleteProject(unique[0]);
-    return;
+/**
+ * Change an object's status. If the database still has the old 4-status check
+ * (migration 20261208120000 not applied), fall back to the nearest legacy value
+ * or report that the status needs the migration.
+ */
+export async function updateProjectStatus(id: string, status: ObjectStatus): Promise<Project> {
+  try {
+    return await updateProject(id, { status });
+  } catch (e) {
+    const code = (e as { code?: string })?.code;
+    if (code !== '23514') throw e;
+    const legacy = legacyStatusFor(status);
+    if (!legacy) throw new StatusNeedsMigrationError();
+    return updateProject(id, { status: legacy });
   }
+}
+
+export type StatusHistoryRow = {
+  id: string;
+  project_id: string;
+  from_status: string | null;
+  to_status: string;
+  changed_at: string;
+};
+
+/** Status history of one object; empty list when the history table does not exist yet. */
+export async function listStatusHistory(projectId: string): Promise<StatusHistoryRow[]> {
+  const { data, error } = await supabase
+    .from('project_status_history')
+    .select('id, project_id, from_status, to_status, changed_at')
+    .eq('project_id', projectId)
+    .order('changed_at', { ascending: false })
+    .limit(50);
+  if (error) {
+    if (isMissingRelation(error)) return [];
+    throw error;
+  }
+  return (data || []) as StatusHistoryRow[];
+}
+
+function isMissingColumn(error: { code?: string; message?: string }): boolean {
+  return error.code === 'PGRST204' || error.code === '42703';
+}
+
+/**
+ * Move objects to the trash (deleted_at). They can be restored from Profile → Archive.
+ * On a database without the deleted_at column (migration 20261208120000 not applied)
+ * this falls back to the previous behaviour — permanent delete — and says so.
+ */
+export async function deleteProjects(ids: string[]): Promise<{ permanent: boolean }> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  if (unique.length === 0) return { permanent: false };
   const uid = await requireUserId();
-  const { error } = await supabase
+  const soft = await supabase
     .from('projects')
-    .delete()
+    .update({ deleted_at: new Date().toISOString() })
     .in('id', unique)
     .eq('user_id', uid);
+  if (!soft.error) return { permanent: false };
+  if (!isMissingColumn(soft.error)) {
+    if (isMissingRelation(soft.error)) throw new ProjectsSchemaMissingError();
+    throw soft.error;
+  }
+  const { error } = await supabase.from('projects').delete().in('id', unique).eq('user_id', uid);
   if (error) {
     if (isMissingRelation(error)) throw new ProjectsSchemaMissingError();
     throw error;
   }
+  return { permanent: true };
+}
+
+export async function deleteProject(id: string): Promise<{ permanent: boolean }> {
+  return deleteProjects([id]);
 }
 
 export async function fetchProjectBundle(projectId: string): Promise<ProjectBundle> {

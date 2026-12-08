@@ -1,45 +1,57 @@
 import React from 'react';
-import { Check } from 'lucide-react';
-import { Card } from '../components/ui/Card';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, Check, Smartphone } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { LANG_META, UI_LANGS } from '../i18n/locales';
 import { languages } from '../lib/languages';
 
+/** Interface + document language: the 8 MAISTRO languages, or follow the device. */
 export const Language: React.FC = () => {
-  const { language, setLanguage, t } = useLanguage();
+  const navigate = useNavigate();
+  const { language, isAuto, setLanguage, t } = useLanguage();
+  const legacy = !(UI_LANGS as readonly string[]).includes(language) ? languages.find((l) => l.code === language) : null;
+
+  const row = (key: string, selected: boolean, onClick: () => void, icon: React.ReactNode, label: string) => (
+    <button
+      key={key}
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      className="m-row"
+      onClick={onClick}
+      lang={key === 'auto' ? undefined : key}
+    >
+      {icon}
+      <span className="flex-1 text-[15px]">{label}</span>
+      {selected && <Check size={18} style={{ color: 'var(--m-accent)' }} />}
+    </button>
+  );
 
   return (
-    <div className="min-h-screen bg-slate-50 pt-2 pb-8">
-      <div className="bg-white border-b border-slate-200 px-6 py-4">
-        <div className="max-w-4xl mx-auto">
-          <h1 className="text-2xl font-bold text-slate-900">{t('language')}</h1>
-        </div>
+    <div className="cpc-page flex flex-col gap-3 pb-6">
+      <div className="flex items-center gap-2 pt-1">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          aria-label={t('back')}
+          className="w-11 h-11 flex items-center justify-center rounded-xl border-0 cursor-pointer"
+          style={{ background: 'var(--m-card)', color: 'var(--m-text)' }}
+        >
+          <ArrowLeft size={20} />
+        </button>
+        <h1 className="text-[22px] font-bold" style={{ color: 'var(--m-text)' }}>
+          {t('language')}
+        </h1>
       </div>
 
-      <div className="max-w-4xl mx-auto px-4 py-4">
-        <div className="space-y-2">
-          {languages.map((lang) => (
-            <Card
-              key={lang.code}
-              className={`p-4 cursor-pointer transition-all ${
-                language === lang.code
-                  ? 'bg-primary-50 border-primary-200'
-                  : 'hover:bg-slate-50'
-              }`}
-              onClick={() => setLanguage(lang.code)}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="text-2xl">{lang.flag}</span>
-                  <span className="font-medium text-slate-900">{lang.name}</span>
-                </div>
-                {language === lang.code && (
-                  <Check className="h-5 w-5 text-primary-600" />
-                )}
-              </div>
-            </Card>
-          ))}
-        </div>
+      <div className="m-group" role="radiogroup" aria-label={t('language')}>
+        {row('auto', isAuto, () => setLanguage('auto'), <Smartphone size={20} style={{ color: 'var(--m-muted)' }} />, t('languageAuto'))}
+        {UI_LANGS.map((code) =>
+          row(code, !isAuto && language === code, () => setLanguage(code), <span className="text-[20px]" aria-hidden="true">{LANG_META[code].flag}</span>, LANG_META[code].name)
+        )}
+        {legacy && row(legacy.code, true, () => undefined, <span className="text-[20px]" aria-hidden="true">{legacy.flag}</span>, legacy.name)}
       </div>
+      <p className="cpc-muted text-[13px] px-1">{t('languageHint')}</p>
     </div>
   );
 };

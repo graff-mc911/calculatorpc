@@ -336,15 +336,8 @@ export function enrichFieldsFromText(
     if (d) out.date = d;
   }
 
-  // Grocery brands → food when category still generic
-  if (
-    (!out.category || out.category === 'other') &&
-    /mercadona|carrefour|lidl|aldi|\bdia\b|rewe|edeka|penny|corte\s+ingl/i.test(
-      `${out.merchant} ${text}`,
-    )
-  ) {
-    out.category = 'food';
-  }
+  // Grocery brands: no dedicated category in EXPENSE_CATEGORIES, keep 'other'.
+  if (!out.category) out.category = 'other';
 
   return out;
 }

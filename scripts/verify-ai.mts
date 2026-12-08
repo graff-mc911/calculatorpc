@@ -1,0 +1,129 @@
+import { validateAiResult } from '../supabase/functions/_shared/ai/schema.ts';
+import { checkLimits, checkImageDataUrl, planFromSubscription } from '../supabase/functions/_shared/ai/limits.ts';
+import { costMicros } from '../supabase/functions/_shared/ai/pricing.ts';
+import { redactPII } from '../supabase/functions/_shared/ai/privacy.ts';
+import { handleAiRequest, type UsageRecord } from '../supabase/functions/_shared/ai/router.ts';
+import { AiProviderError, type AiProvider, type AiRequest } from '../supabase/functions/_shared/ai/provider.ts';
+import { OpenAiProvider } from '../supabase/functions/_shared/ai/openai.ts';
+
+let failed = 0;
+let passed = 0;
+const ok = (c: boolean, m: string) => (c ? passed++ : (failed++, console.error(`FAIL: ${m}`)));
+
+const base = { mode: 'calculator', work_type: 'screed', summary: 's', inputs: [], missing: [], visible_elements: [], suggested_works: [], safety_flags: [], answer: null };
+
+// ---- schema validation ----
+{
+  const v = validateAiResult({ ...base, inputs: [
+    { key: 'length', value: 4.2, unit: 'm', source: 'user' },
+    { key: 'width', value: 3.6, unit: 'm', source: 'user' }, // not in text → hallucinated
+    { key: 'height', value: -1, unit: 'm', source: 'user' },
+    { key: 'bogus', value: 1, unit: 'm', source: 'user' },
+  ] }, 'Стяжка кімнати довжиною 4,2 м');
+  ok(v.ok, 'valid result accepted');
+  if (v.ok) {
+    ok(v.value.inputs.length === 2, 'negative and unknown keys dropped');
+    ok(v.value.inputs.find((i) => i.key === 'length')?.source === 'user', 'number from user text stays "user" (4,2 → 4.2)');
+    ok(v.value.inputs.find((i) => i.key === 'width')?.source === 'ai_estimate', 'number absent from text downgraded to ai_estimate');
+  }
+  ok(!validateAiResult({ ...base, mode: 'hack' }).ok, 'unknown mode rejected');
+  ok(!validateAiResult('x').ok, 'non-object rejected');
+  const w = validateAiResult({ ...base, work_type: 'teleport', safety_flags: ['gas', 'fun'], summary: 'x'.repeat(5000) });
+  ok(w.ok && w.value.work_type === 'other' && w.value.safety_flags.join() === 'gas' && w.value.summary.length === 600, 'enums sanitised, strings clamped');
+}
+
+// ---- limits, pricing, privacy ----
+ok(checkLimits('none', { lastMinute: 0, today: 0, monthCostMicros: 0 }).ok === false, 'no subscription → blocked');
+ok(checkLimits('pro', { lastMinute: 6, today: 0, monthCostMicros: 0 }).ok === false, 'per-minute limit');
+ok(checkLimits('pro', { lastMinute: 0, today: 150, monthCostMicros: 0 }).ok === false, 'daily limit');
+ok(checkLimits('pro', { lastMinute: 0, today: 0, monthCostMicros: 2_000_000 }).ok === false, 'monthly budget');
+ok(checkLimits('pro', { lastMinute: 1, today: 10, monthCostMicros: 1000 }).ok === true, 'normal pro use allowed');
+ok(planFromSubscription('active') === 'pro' && planFromSubscription('trialing') === 'trial' && planFromSubscription('canceled') === 'none', 'plan mapping');
+ok(planFromSubscription('trialing', '2999-01-01T00:00:00Z') === 'trial', 'running app trial → trial limits');
+ok(planFromSubscription('trialing', '2020-01-01T00:00:00Z') === 'none', 'expired app trial (status never flipped) → no AI');
+ok(planFromSubscription('trialing', null) === 'none', 'trialing without end date → no AI');
+ok(costMicros('gpt-5-mini', 1_000_000, 0) === 250_000, 'gpt-5-mini input price');
+ok(costMicros('unknown-model', 1000, 1000) === 14_000, 'unknown model priced high');
+ok(checkImageDataUrl('data:image/png;base64,AAAA').ok, 'png data url ok');
+ok(!checkImageDataUrl('data:text/html;base64,AAAA').ok, 'non-image mime rejected');
+ok(!checkImageDataUrl('https://evil.example/x.png').ok, 'remote URL rejected (no SSRF)');
+ok(!checkImageDataUrl(`data:image/jpeg;base64,${'A'.repeat(6_000_000)}`).ok, '>4MB image rejected');
+const red = redactPII('Клієнт ivan@mail.com, тел +34 600 123 456, IBAN ES91 2100 0418 4502 0005 1332, площа 25 м2');
+ok(!red.includes('ivan@') && !red.includes('600 123') && !red.includes('2100 0418') && red.includes('25 м2'), `PII redacted, numbers kept: ${red}`);
+
+// ---- router with fake provider ----
+class FakeProvider implements AiProvider {
+  name = 'fake';
+  model = 'gpt-5-mini';
+  last?: AiRequest;
+  constructor(private behaviour: 'ok' | 'timeout' | 'bad' | 'wrongmode') {}
+  async complete(req: AiRequest) {
+    this.last = req;
+    if (this.behaviour === 'timeout') throw new AiProviderError('timeout', 't');
+    if (this.behaviour === 'bad') return { json: { nope: 1 }, model: this.model, inputTokens: 10, outputTokens: 5 };
+    const json = { ...base, mode: this.behaviour === 'wrongmode' ? 'consult' : 'calculator', missing: [{ key: 'thickness', question: 'Яка товщина?' }] };
+    return { json, model: this.model, inputTokens: 1000, outputTokens: 200 };
+  }
+}
+const pro = { lastMinute: 0, today: 0, monthCostMicros: 0 };
+async function run(input: Record<string, unknown>, behaviour: ConstructorParameters<typeof FakeProvider>[0] = 'ok', plan: 'pro' | 'none' = 'pro', counters = pro) {
+  const usage: UsageRecord[] = [];
+  const provider = new FakeProvider(behaviour);
+  const out = await handleAiRequest(input, { provider, plan, counters, recordUsage: async (u) => void usage.push(u) });
+  return { out, usage, provider };
+}
+{
+  let r = await run({});
+  ok(r.out.status === 400 && r.usage.length === 0 && !r.provider.last, 'empty request → 400, no AI call');
+  r = await run({ text: 'x', images: Array(5).fill('data:image/png;base64,AAAA') });
+  ok(r.out.status === 400, 'too many images → 400');
+  r = await run({ text: 'x', mode: 'evil' });
+  ok(r.out.status === 400, 'bad mode → 400');
+  r = await run({ text: 'стяжка 20 м2' }, 'ok', 'none');
+  ok(r.out.status === 402 && !r.provider.last, 'no subscription → 402, no AI call');
+  r = await run({ text: 'стяжка 20 м2' }, 'ok', 'pro', { lastMinute: 99, today: 0, monthCostMicros: 0 });
+  ok(r.out.status === 429, 'rate limited → 429');
+  r = await run({ text: 'Стяжка 20 м2, клієнт ivan@mail.com', mode: 'calculator' });
+  ok(r.out.status === 200, 'ok path → 200');
+  ok(r.usage.length === 1 && r.usage[0].status === 'ok' && r.usage[0].cost_micros === costMicros('gpt-5-mini', 1000, 200), 'usage recorded with cost');
+  const sent = r.provider.last?.messages.map((m) => m.text).join('\n') || '';
+  ok(!sent.includes('ivan@mail.com'), 'email not sent to provider');
+  ok((r.provider.last?.jsonSchema as { additionalProperties?: boolean }).additionalProperties === false, 'strict JSON schema passed to provider');
+  if (r.out.status === 200) ok(r.out.body.result.missing[0]?.key === 'thickness', 'missing dimensions returned to client');
+  r = await run({ text: 'x', mode: 'calculator' }, 'wrongmode');
+  ok(r.out.status === 200 && r.out.body.result.mode === 'calculator', 'caller-chosen mode wins');
+  r = await run({ text: 'x' }, 'timeout');
+  ok(r.out.status === 504 && r.usage[0]?.status === 'timeout', 'timeout → 504 and logged');
+  r = await run({ text: 'x' }, 'bad');
+  ok(r.out.status === 502 && r.usage[0]?.status === 'invalid_output', 'invalid model output → 502 and logged');
+}
+
+// ---- OpenAI provider with fake fetch ----
+{
+  let captured: { url: string; body: Record<string, unknown>; auth: string } | null = null;
+  const fakeFetch = (async (url: string, init: RequestInit) => {
+    captured = { url, body: JSON.parse(String(init.body)), auth: String((init.headers as Record<string, string>).Authorization) };
+    return new Response(JSON.stringify({ model: 'gpt-5-mini', choices: [{ message: { content: JSON.stringify(base) } }], usage: { prompt_tokens: 11, completion_tokens: 7 } }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const p = new OpenAiProvider('sk-test', 'gpt-5-mini', fakeFetch);
+  const res = await p.complete({ messages: [{ role: 'user', text: 'hi', images: ['data:image/png;base64,AAAA'] }], jsonSchema: { type: 'object' }, schemaName: 'n', maxOutputTokens: 10, timeoutMs: 1000 });
+  ok(res.inputTokens === 11 && res.outputTokens === 7, 'provider parses usage');
+  const c = captured as unknown as { url: string; body: Record<string, any>; auth: string };
+  ok(c.url.endsWith('/v1/chat/completions') && c.auth === 'Bearer sk-test', 'provider calls OpenAI with key on server');
+  ok(c.body.response_format?.json_schema?.strict === true, 'structured output strict');
+  ok(Array.isArray(c.body.messages[0].content) && c.body.messages[0].content[1].type === 'image_url', 'image sent as image_url part');
+
+  const p500 = new OpenAiProvider('k', 'm', (async () => new Response('secret prompt echo', { status: 500 })) as unknown as typeof fetch);
+  try { await p500.complete({ messages: [], jsonSchema: {}, schemaName: 'n', maxOutputTokens: 1, timeoutMs: 1000 }); ok(false, '500 should throw'); }
+  catch (e) { ok(e instanceof AiProviderError && e.code === 'upstream' && !String(e.message).includes('secret'), 'upstream error without echoing body'); }
+
+  const slow = new OpenAiProvider('k', 'm', ((_u: string, init: RequestInit) => new Promise((_r, rej) => init.signal?.addEventListener('abort', () => rej(Object.assign(new Error('a'), { name: 'AbortError' }))))) as unknown as typeof fetch);
+  try { await slow.complete({ messages: [], jsonSchema: {}, schemaName: 'n', maxOutputTokens: 1, timeoutMs: 50 }); ok(false, 'timeout should throw'); }
+  catch (e) { ok(e instanceof AiProviderError && e.code === 'timeout', 'timeout enforced'); }
+}
+
+if (failed) {
+  console.error(`\n${failed} failed, ${passed} passed`);
+  process.exit(1);
+}
+console.log(`\nAll AI core checks passed (${passed})`);

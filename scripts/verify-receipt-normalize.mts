@@ -54,7 +54,7 @@ const f = normalizeReceiptFields(alicanteLike, now);
 assert(f.merchant === 'Panadería Alicante', `merchant alias → ${f.merchant}`);
 assert(f.total === '17.59', `total EU string → ${f.total}`);
 assert(f.date === '2026-09-18', `date+time → ${f.date}`);
-assert(f.category === 'food', `category → ${f.category}`);
+assert(f.category === 'other', `food → other (short builder list), category → ${f.category}`);
 assert(f.payment_method === 'Kreditkarte', `tarjeta → ${f.payment_method}`);
 assert(f.payment_explicit === true, 'payment explicit');
 
@@ -90,14 +90,14 @@ assert(fromText.merchant === 'Mercadona', `text merchant → ${fromText.merchant
 assert(fromText.total === '17.59', `text TOTAL → ${fromText.total}`);
 assert(fromText.payment_method === 'Kreditkarte', `text TARJETA → ${fromText.payment_method}`);
 assert(fromText.payment_explicit === true, 'text payment explicit');
-assert(fromText.category === 'food', `mercadona category → ${fromText.category}`);
+assert(fromText.category === 'other', `mercadona category → ${fromText.category}`);
 assert(!!fromText.receipt_number, `factura number → ${fromText.receipt_number}`);
 
 const n = normalizeReceiptFields(nested, now);
 assert(n.merchant === 'Mercadona', `nested vendor → ${n.merchant}`);
 assert(n.total === '12.45', `nested importe → ${n.total}`);
 assert(n.date === '2026-08-14', `AGO month → ${n.date}`);
-assert(n.category === 'food', `groceries alias → ${n.category}`);
+assert(n.category === 'other', `groceries alias → ${n.category}`);
 
 // Wrong year hallucination (model returns 2023 for a Sept receipt)
 assert(

@@ -1,20 +1,16 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.8";
+import { corsHeaders } from "../_shared/cors.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
-};
 
 Deno.serve(async (req) => {
   try {
     if (req.method === "OPTIONS") {
-      return new Response(null, { status: 200, headers: corsHeaders });
+      return new Response(null, { status: 200, headers: corsHeaders(req) });
     }
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return json({ error: "Missing Authorization header" }, 401);
+      return json(req, { error: "Missing Authorization header" }, 401);
     }
 
     const supabase = createClient(
@@ -29,7 +25,7 @@ Deno.serve(async (req) => {
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      return json({ error: "Unauthorized" }, 401);
+      return json(req, { error: "Unauthorized" }, 401);
     }
 
     const admin = createClient(
@@ -46,20 +42,20 @@ Deno.serve(async (req) => {
     if (error) throw error;
 
     if (!data) {
-      return json({ status: "none" });
+      return json(req, { status: "none" });
     }
 
-    return json(data);
+    return json(req, data);
   } catch (error) {
-    return json({ error: error.message ?? "Unknown error" }, 500);
+    return json(req, { error: error.message ?? "Unknown error" }, 500);
   }
 });
 
-function json(data: unknown, status = 200) {
+function json(req: Request, data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
-      ...corsHeaders,
+      ...corsHeaders(req),
       "Content-Type": "application/json",
     },
   });

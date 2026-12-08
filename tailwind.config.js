@@ -7,35 +7,37 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Theme-aware: text-white / bg-white/10 flip to dark ink in the light theme.
+        white: 'rgb(var(--m-fg-rgb) / <alpha-value>)',
         primary: {
           50: '#faf4ef',
           100: '#f3e4d6',
           200: '#e6c4a8',
           300: '#d9a47a',
-          400: '#e0975f',
-          500: '#c8794a',
-          600: '#a8643c',
+          400: '#f0aa5c',
+          500: '#e99a44',
+          600: '#d4862f',
           700: '#884f30',
           800: '#683b24',
           900: '#482818',
         },
         brand: {
-          orange: '#c8794a',
+          orange: '#e99a44',
           anthracite: '#15181d',
           white: '#ebe5db',
           gray: '#20242b',
           darkGray: '#2f353e',
         },
         cpc: {
-          bg: '#15181d',
-          card: '#20242b',
-          line: '#2f353e',
-          copper: '#c8794a',
-          copperLight: '#e0975f',
-          text: '#ebe5db',
-          muted: '#9a958c',
+          bg: 'var(--m-bg)',
+          card: 'var(--m-card)',
+          line: 'var(--m-line)',
+          copper: 'var(--m-accent)',
+          copperLight: 'var(--m-accent-strong)',
+          text: 'var(--m-text)',
+          muted: 'var(--m-muted)',
           onCopper: '#1b120c',
-          page: '#0b0d10',
+          page: 'var(--m-page)',
         },
         dark: {
           50: '#F9FAFB',
@@ -50,8 +52,8 @@ export default {
           900: '#0b0d10',
         },
         success: {
-          500: '#10B981',
-          600: '#059669',
+          500: '#39B980',
+          600: '#2E9A6A',
         },
         warning: {
           500: '#F59E0B',
