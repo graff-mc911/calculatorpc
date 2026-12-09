@@ -3,6 +3,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.100.0";
 import { corsHeaders, json } from "../_shared/cors.ts";
 import { modelsFromEnv } from "../_shared/ai/models.ts";
+import { sanitizePrices } from "../_shared/ai/pricing.ts";
 import { OpenAiProvider } from "../_shared/ai/openai.ts";
 import { planFromSubscription } from "../_shared/ai/limits.ts";
 import { handleReceiptRequest } from "../_shared/receipt/handler.ts";
@@ -48,12 +49,14 @@ Deno.serve(async (req) => {
   const globalBlocked = Boolean((Array.isArray(gb) ? gb[0] : gb)?.blocked);
   // Per-client quotas (app_config.plan_limits + packs). Missing function → built-in limits only.
   const { data: quota, error: qErr } = await admin.rpc("plan_quota_state", { p_user: user.id });
+  const { data: priceRow } = await admin.from("app_config").select("value").eq("key", "ai_prices").maybeSingle();
   if (qErr) console.error("plan_quota_state failed", qErr.code);
   const out = await handleReceiptRequest(body, {
     provider: new OpenAiProvider(apiKey, models.economy),
     models,
     globalBlocked,
     quota: qErr ? null : quota,
+    prices: sanitizePrices(priceRow?.value),
     slots: {
       // Missing function (migration not applied) → no slot limit rather than refusing every request.
       acquire: async () => {

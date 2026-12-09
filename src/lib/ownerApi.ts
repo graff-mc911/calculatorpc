@@ -225,7 +225,7 @@ export async function syncMyPriceCountry(country: PriceCountryCode) {
 
 // ── Owner economics (migration 20261209110000_owner_economics) ──────────────────────────────
 
-export type AppConfigKey = 'fixed_costs_eur' | 'budget' | 'fees' | 'plan_limits';
+export type AppConfigKey = 'fixed_costs_eur' | 'budget' | 'fees' | 'plan_limits' | 'ai_prices';
 
 /** Aggregates for one month ('YYYY-MM-01'); owner-only on the server (raises 42501 otherwise). */
 export async function fetchOwnerEconomics(month: string): Promise<import('../core/billing/economics').EconomicsRaw> {

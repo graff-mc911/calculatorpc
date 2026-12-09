@@ -17,6 +17,7 @@ const config = {
   budget: { monthly_total_eur: 100, ai_monthly_eur: 50, alert_thresholds: [50, 75, 90, 100], ai_hard_stop: true },
   fees: { usd_per_eur: 1, stripe_percent: 1.5, stripe_fixed_eur: 0.25, subscription_price_eur: 10 },
   plan_limits: { pro: { ai_requests_month: 200, receipt_scans_month: 50, storage_gb: 5, ai_budget_usd: 1.5 } },
+  ai_prices: { 'gpt-6-luna': { input: 0.05, output: 0.25 } },
 };
 const economics = {
   month, users_total: 120, users_new: 30, users_active_30d: 60, subs_paying: 20, subs_trialing: 10, subs_new: 8,
@@ -79,6 +80,9 @@ async function open({ owner }) {
   check(/1,20 €/.test(await text('eco-ai-per-client')), 'AI cost per active client 1.20 € (target ≤ 1.50)');
   check((await text('eco-errors')).includes('4'), 'errors summed (AI 3 + Stripe 1)');
   check(/95,5 %/.test(await text('meter-total')) && /60 %/.test(await text('meter-ai')), 'budget meters 95.5 % total, 60 % AI');
+  const plan = await text('financial-plan');
+  check(plan.includes('57,50 €') && plan.includes('8 платних клієнтів'), 'financial plan: 57.50 € base, break-even 8 clients (worst-case AI)');
+  check(plan.includes('752,50 €'), 'scenario 100 clients → 752.50 € profit');
   const alerts = await text('budget-alerts');
   check(alerts.includes('50 %, 75 %, 90 %') && !alerts.includes('100 %.'), 'total budget crossed 50/75/90, not 100');
   check(alerts.includes('AI-бюджет досяг 50 %'), 'unacknowledged AI alert listed');
@@ -97,11 +101,13 @@ async function open({ owner }) {
   await settings.locator('input[name="budget.alert_thresholds"]').fill('90, 50, 75');
   await settings.locator('input[name="budget.ai_monthly_eur"]').fill('80');
   await settings.locator('input[name="limits.pro.ai_requests_month"]').fill('250');
+  await settings.locator('input[name="prices.gpt-6-luna.input"]').fill('0.07');
   await settings.getByRole('button', { name: 'Зберегти налаштування' }).click();
   await settings.getByRole('status').filter({ hasText: 'Збережено' }).waitFor({ timeout: 5000 });
   const cfg = Object.fromEntries(t.store.app_config.map((r) => [r.key, r.value]));
   check(cfg.budget.ai_monthly_eur === 80 && cfg.budget.alert_thresholds.join() === '50,75,90', 'budget saved with sorted thresholds');
   check(cfg.plan_limits.pro.ai_requests_month === 250 && cfg.plan_limits.pro.receipt_scans_month === 50, 'PRO limit saved, other limits kept');
+  check(cfg.ai_prices['gpt-6-luna'].input === 0.07 && cfg.ai_prices['gpt-6-luna'].output === 0.25, 'AI model price saved to app_config.ai_prices');
   check(cfg.fixed_costs_eur.supabase === 23 && cfg.fees.subscription_price_eur === 10, 'untouched settings kept');
   check(t.errors.length === 0, `no page errors (${t.errors.join('; ')})`);
   await t.ctx.close();

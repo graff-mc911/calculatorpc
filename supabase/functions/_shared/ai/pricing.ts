@@ -19,15 +19,32 @@ const FALLBACK = Object.values(MODEL_PRICES_USD_PER_M).reduce(
   { input: 0, output: 0 },
 );
 
-/** Price for a model id; dated snapshots ("gpt-6-luna-2026-10-01") use their base model. */
-export function priceOf(model: string): { input: number; output: number } {
-  if (MODEL_PRICES_USD_PER_M[model]) return MODEL_PRICES_USD_PER_M[model];
+export type PriceTable = Record<string, { input: number; output: number }>;
+
+/** Keep only well-formed, non-negative entries of an owner-edited price table (app_config.ai_prices). */
+export function sanitizePrices(raw: unknown): PriceTable {
+  const out: PriceTable = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [model, v] of Object.entries(raw as Record<string, unknown>)) {
+    const p = v as { input?: unknown; output?: unknown } | null;
+    const input = Number(p?.input);
+    const output = Number(p?.output);
+    if (Number.isFinite(input) && Number.isFinite(output) && input >= 0 && output >= 0) out[model] = { input, output };
+  }
+  return out;
+}
+
+/**
+ * Price for a model id; dated snapshots ("gpt-6-luna-2026-10-01") use their base model.
+ * `overrides` (app_config.ai_prices) win over the built-in table, so a price change needs no release.
+ */
+export function priceOf(model: string, overrides: PriceTable = {}): { input: number; output: number } {
   const base = model.replace(/-\d{4}-\d{2}-\d{2}$/, '');
-  return MODEL_PRICES_USD_PER_M[base] ?? FALLBACK;
+  return overrides[model] ?? overrides[base] ?? MODEL_PRICES_USD_PER_M[model] ?? MODEL_PRICES_USD_PER_M[base] ?? FALLBACK;
 }
 
 /** Cost in micro-dollars (integer) — avoids float drift when summing per user. */
-export function costMicros(model: string, inputTokens: number, outputTokens: number): number {
-  const p = priceOf(model);
+export function costMicros(model: string, inputTokens: number, outputTokens: number, overrides: PriceTable = {}): number {
+  const p = priceOf(model, overrides);
   return Math.ceil(inputTokens * p.input + outputTokens * p.output);
 }

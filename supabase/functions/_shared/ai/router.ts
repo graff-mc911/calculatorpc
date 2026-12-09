@@ -1,7 +1,7 @@
 // Core of ai-router without Deno APIs: testable with a fake provider and fake usage store.
 import { AI_RESULT_JSON_SCHEMA, AI_MODES, validateAiResult, type AiMode, type AiResult } from './schema.ts';
 import { AI_TIMEOUT_MS, MAX_IMAGES, MAX_TEXT_CHARS, checkImageDataUrl, checkLimits, checkQuota, type Plan, type AiSlots, type QuotaState, type UsageCounters } from './limits.ts';
-import { costMicros } from './pricing.ts';
+import { costMicros, type PriceTable } from './pricing.ts';
 import { chooseTier, DEFAULT_MODELS, TIER_MAX_OUTPUT_TOKENS, type Tier } from './models.ts';
 import { redactPII } from './privacy.ts';
 import { systemPrompt } from './prompt.ts';
@@ -40,6 +40,8 @@ export type RouterDeps = {
   quota?: QuotaState | null;
   /** Overload protection (ai_acquire_slot / ai_release_slot): null from acquire → 503 busy, model not called. */
   slots?: AiSlots;
+  /** Owner-edited model prices (app_config.ai_prices), $ per 1M tokens; override pricing.ts. */
+  prices?: PriceTable;
   now?: () => number;
 };
 
@@ -108,7 +110,7 @@ export async function handleAiRequest(input: RouterInput, deps: RouterDeps): Pro
       input_tokens: res.inputTokens,
       output_tokens: res.outputTokens,
       // price by the model actually billed (dated snapshot) — falls back to the requested one
-      cost_micros: costMicros(res.model || model, res.inputTokens, res.outputTokens),
+      cost_micros: costMicros(res.model || model, res.inputTokens, res.outputTokens, deps.prices),
       latency_ms: now() - started,
     };
     const v = validateAiResult(res.json, text);

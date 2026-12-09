@@ -151,6 +151,19 @@ async function run(input: Record<string, unknown>, behaviour: ConstructorParamet
   ok(over.status === 429 && 'error' in over.body && over.body.error === 'budget', 'owner-set client budget ($0.50) overrides the built-in $1.50');
 }
 
+// ---- prices from app_config.ai_prices override the built-in table ----
+{
+  const { costMicros: cm, sanitizePrices } = await import('../supabase/functions/_shared/ai/pricing.ts');
+  const prices = sanitizePrices({ 'gpt-6-luna': { input: 0.1, output: 0.5 }, bad: { input: -1, output: 2 }, junk: 'x', nan: { input: 'a', output: 1 } });
+  ok(Object.keys(prices).join() === 'gpt-6-luna', 'owner price table: only valid non-negative entries kept');
+  ok(cm('gpt-6-luna', 1_000_000, 0) === 50_000 && cm('gpt-6-luna', 1_000_000, 0, prices) === 100_000, 'owner price overrides built-in ($0.05 → $0.10 per 1M input)');
+  ok(cm('gpt-6-luna-2027-01-01', 0, 1_000_000, prices) === 500_000, 'override also applies to dated snapshots');
+  ok(cm('gpt-6.1-terra', 1_000_000, 0, prices) === 500_000, 'models not in the owner table keep built-in price');
+  const usage: UsageRecord[] = [];
+  await handleAiRequest({ mode: 'calculator', text: 'x' }, { provider: new FakeProvider('ok'), plan: 'pro', counters: pro, prices: { [DEFAULT_MODELS.economy]: { input: 1, output: 1 } }, recordUsage: async (u) => void usage.push(u) });
+  ok(usage[0]?.cost_micros === 1200, 'router records cost with the owner price (1000 in + 200 out tokens × $1/1M)');
+}
+
 // ---- overload protection: concurrency slots ----
 {
   const held = new Set<string>();

@@ -1,6 +1,6 @@
 // recognize-receipt core without Deno APIs: same limits, usage accounting and provider as ai-router.
 import { AI_TIMEOUT_MS, checkImageDataUrl, checkLimits, checkQuota, type Plan, type AiSlots, type QuotaState, type UsageCounters } from '../ai/limits.ts';
-import { costMicros } from '../ai/pricing.ts';
+import { costMicros, type PriceTable } from '../ai/pricing.ts';
 import { AiProviderError, type AiProvider } from '../ai/provider.ts';
 import type { UsageRecord } from '../ai/router.ts';
 import { DEFAULT_MODELS, TIER_MAX_OUTPUT_TOKENS, type Tier } from '../ai/models.ts';
@@ -20,6 +20,8 @@ export type ReceiptDeps = {
   quota?: QuotaState | null;
   /** Overload protection (ai_acquire_slot / ai_release_slot): null from acquire → 503 busy, model not called. */
   slots?: AiSlots;
+  /** Owner-edited model prices (app_config.ai_prices), $ per 1M tokens; override pricing.ts. */
+  prices?: PriceTable;
   now?: () => number;
 };
 
@@ -76,7 +78,7 @@ export async function handleReceiptRequest(input: Record<string, unknown>, deps:
       model: res.model,
       input_tokens: res.inputTokens,
       output_tokens: res.outputTokens,
-      cost_micros: costMicros(res.model || model, res.inputTokens, res.outputTokens),
+      cost_micros: costMicros(res.model || model, res.inputTokens, res.outputTokens, deps.prices),
       latency_ms: now() - started,
     };
     const n = normalizeReceipt(res.json, deps.today);

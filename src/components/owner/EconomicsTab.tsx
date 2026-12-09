@@ -3,9 +3,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  aiCapPerClientEur,
+  breakEvenClients,
   computeEconomics,
   crossedThresholds,
+  fixedCostsMonthEur,
   formatBytes,
+  scenario,
+  type AiPrices,
   type BudgetConfig,
   type EconomicsRaw,
   type FeesConfig,
@@ -171,8 +176,73 @@ export default function EconomicsTab() {
         )}
       </section>
 
+      <FinancialPlan config={data.config} measuredAiPerClientEur={eco.aiCostPerActiveClientEur} />
+
       <SettingsForm config={data.config} onSaved={reload} />
     </div>
+  );
+}
+
+const FIXED_LABELS: Record<string, string> = {
+  chatgpt_plus: 'ChatGPT Plus',
+  sites: 'ChatGPT Sites',
+  supabase: 'Supabase',
+  domain_per_year: 'Домен (рік ÷ 12)',
+  backups: 'Резервні копії',
+  email: 'Пошта',
+};
+
+function FinancialPlan({ config, measuredAiPerClientEur }: { config: EconomicsRaw['config']; measuredAiPerClientEur: number | null }) {
+  const cap = aiCapPerClientEur(config);
+  const fixed = config.fixed_costs_eur ?? {};
+  const be = breakEvenClients(config, cap);
+  const beMeasured = measuredAiPerClientEur !== null ? breakEvenClients(config, measuredAiPerClientEur) : null;
+  return (
+    <section className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3" data-testid="financial-plan">
+      <h2 className="text-white font-semibold">Фінансовий план</h2>
+      <ul className="text-sm text-white/70 space-y-1">
+        {Object.entries(fixed).map(([k, v]) => (
+          <li key={k} className="flex justify-between">
+            <span>{FIXED_LABELS[k] ?? k}</span>
+            <span>{eur(k === 'domain_per_year' ? Number(v) / 12 : Number(v))}</span>
+          </li>
+        ))}
+        <li className="flex justify-between text-white font-medium border-t border-white/10 pt-1">
+          <span>Базові витрати на місяць</span>
+          <span>{eur(fixedCostsMonthEur(fixed))}</span>
+        </li>
+      </ul>
+      <p className="text-sm text-white/80">
+        Точка беззбитковості: {be === null ? 'клієнт не покриває власних витрат — перевірте ціну' : `${be} платних клієнтів`} (AI за максимумом {eur(cap)} на клієнта)
+        {beMeasured !== null && measuredAiPerClientEur !== null ? `; за фактичними витратами AI (${eur(measuredAiPerClientEur)}) — ${beMeasured}` : ''}.
+      </p>
+      <table className="w-full text-sm text-white/80">
+        <thead>
+          <tr className="text-white/50 text-xs text-left">
+            <th className="font-normal">Платних клієнтів</th>
+            <th className="font-normal">Дохід</th>
+            <th className="font-normal">Витрати</th>
+            <th className="font-normal">Прибуток</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[10, 100, 1000].map((c) => {
+            const s = scenario(config, c, cap);
+            return (
+              <tr key={c}>
+                <td>{c}</td>
+                <td>{eur(s.revenueEur)}</td>
+                <td>{eur(s.costsEur)}</td>
+                <td className={s.profitEur < 0 ? 'text-red-400' : 'text-emerald-400'}>{eur(s.profitEur)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="text-white/40 text-xs">
+        Без перевищень тарифу Supabase (сховище, трафік) — при сотнях клієнтів їх треба додати до фіксованих витрат за фактом.
+      </p>
+    </section>
   );
 }
 
@@ -220,6 +290,7 @@ function SettingsForm({ config, onSaved }: { config: EconomicsRaw['config']; onS
   const [fixed, setFixed] = useState<FixedCostsEur>(config.fixed_costs_eur ?? {});
   const [fees, setFees] = useState<FeesConfig>(config.fees ?? {});
   const [limits, setLimits] = useState<PlanLimits>(config.plan_limits ?? {});
+  const [prices, setPrices] = useState<AiPrices>(config.ai_prices ?? {});
   const [thresholdsText, setThresholdsText] = useState((config.budget?.alert_thresholds ?? [50, 75, 90, 100]).join(', '));
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -229,6 +300,7 @@ function SettingsForm({ config, onSaved }: { config: EconomicsRaw['config']; onS
     setFixed(config.fixed_costs_eur ?? {});
     setFees(config.fees ?? {});
     setLimits(config.plan_limits ?? {});
+    setPrices(config.ai_prices ?? {});
     setThresholdsText((config.budget?.alert_thresholds ?? [50, 75, 90, 100]).join(', '));
   }, [config]);
 
@@ -246,6 +318,10 @@ function SettingsForm({ config, onSaved }: { config: EconomicsRaw['config']; onS
       setStatus({ ok: false, text: 'Значення не можуть бути відʼємними' });
       return;
     }
+    if (Object.values(prices).some((p) => !(p.input >= 0) || !(p.output >= 0))) {
+      setStatus({ ok: false, text: 'Ціни моделей не можуть бути відʼємними' });
+      return;
+    }
     if (!(Number(fees.usd_per_eur) > 0)) {
       setStatus({ ok: false, text: 'Курс має бути більшим за 0' });
       return;
@@ -258,6 +334,7 @@ function SettingsForm({ config, onSaved }: { config: EconomicsRaw['config']; onS
         ['fixed_costs_eur', fixed],
         ['fees', fees],
         ['plan_limits', limits],
+        ...(config.ai_prices ? [['ai_prices', prices] as [AppConfigKey, unknown]] : []),
       ];
       for (const [k, v] of updates) await updateAppConfig(k, v);
       setStatus({ ok: true, text: 'Збережено' });
@@ -330,6 +407,20 @@ function SettingsForm({ config, onSaved }: { config: EconomicsRaw['config']; onS
           </div>
         </div>
       ))}
+
+      {Object.keys(prices).length > 0 && (
+        <div>
+          <p className="text-white/70 text-sm mb-2">Ціни AI-моделей, $ за 1 млн токенів (вхід / вихід)</p>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            {Object.entries(prices).map(([model, p]) => (
+              <div key={model} className="grid grid-cols-2 gap-2">
+                <NumberInput name={`prices.${model}.input`} label={`${model} вхід`} value={p.input} onChange={(v) => setPrices({ ...prices, [model]: { ...p, input: v } })} />
+                <NumberInput name={`prices.${model}.output`} label={`${model} вихід`} value={p.output} onChange={(v) => setPrices({ ...prices, [model]: { ...p, output: v } })} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="flex items-center gap-3">
         <button

@@ -5,6 +5,7 @@
 export type FixedCostsEur = { chatgpt_plus?: number; sites?: number; supabase?: number; domain_per_year?: number; backups?: number; email?: number };
 export type BudgetConfig = { monthly_total_eur?: number; ai_monthly_eur?: number; alert_thresholds?: number[]; ai_hard_stop?: boolean };
 export type FeesConfig = { usd_per_eur?: number; stripe_percent?: number; stripe_fixed_eur?: number; subscription_price_eur?: number };
+export type AiPrices = Record<string, { input: number; output: number }>;
 export type PlanLimits = Record<string, { ai_requests_month?: number; receipt_scans_month?: number; storage_gb?: number; ai_budget_usd?: number }>;
 
 export type EconomicsRaw = {
@@ -25,7 +26,7 @@ export type EconomicsRaw = {
   load: { ai_requests_24h: number; ai_peak_per_minute_24h: number; ai_p95_latency_ms: number };
   storage_bytes: number;
   storage_objects: number;
-  config: { fixed_costs_eur?: FixedCostsEur; budget?: BudgetConfig; fees?: FeesConfig; plan_limits?: PlanLimits };
+  config: { fixed_costs_eur?: FixedCostsEur; budget?: BudgetConfig; fees?: FeesConfig; plan_limits?: PlanLimits; ai_prices?: AiPrices };
   alerts: Array<{ id: string; kind: string; threshold: number; value_eur: number; budget_eur: number; acknowledged: boolean; at: string }>;
 };
 
@@ -95,6 +96,33 @@ export function computeEconomics(raw: EconomicsRaw, now = new Date()): Economics
     budget: { totalEur: totalBudget, aiEur: aiBudget, totalPercent, aiPercent, forecastTotalPercent },
     status: worst >= 100 ? 'over' : worst >= 75 || (forecastTotalPercent ?? 0) >= 100 ? 'warning' : 'ok',
   };
+}
+
+/** Margin one paying client leaves after Stripe and AI (€/month). */
+export function marginPerClientEur(config: EconomicsRaw['config'], aiPerClientEur: number): number {
+  const f = config.fees ?? {};
+  const price = n(f.subscription_price_eur);
+  return r2(price - (price * n(f.stripe_percent)) / 100 - n(f.stripe_fixed_eur) - aiPerClientEur);
+}
+
+/** Paying clients needed to cover the fixed costs; null when a client does not cover its own costs. */
+export function breakEvenClients(config: EconomicsRaw['config'], aiPerClientEur: number): number | null {
+  const m = marginPerClientEur(config, aiPerClientEur);
+  if (m <= 0) return null;
+  return Math.ceil(fixedCostsMonthEur(config.fixed_costs_eur) / m);
+}
+
+/** Worst-case AI cost per paying client: the server-side cap of the PRO plan, in €. */
+export function aiCapPerClientEur(config: EconomicsRaw['config']): number {
+  const usdPerEur = n(config.fees?.usd_per_eur) || 1;
+  return r2(n(config.plan_limits?.pro?.ai_budget_usd) / usdPerEur);
+}
+
+/** Month result for `clients` paying clients (Supabase/ChatGPT plans fixed; storage/traffic overage not included). */
+export function scenario(config: EconomicsRaw['config'], clients: number, aiPerClientEur: number) {
+  const revenue = r2(clients * n(config.fees?.subscription_price_eur));
+  const costs = r2(fixedCostsMonthEur(config.fixed_costs_eur) + clients * (n(config.fees?.subscription_price_eur) - marginPerClientEur(config, aiPerClientEur)));
+  return { clients, revenueEur: revenue, costsEur: costs, profitEur: r2(revenue - costs) };
 }
 
 /** Thresholds (from config) that the current spend has crossed. Used for the total-budget alert banner. */

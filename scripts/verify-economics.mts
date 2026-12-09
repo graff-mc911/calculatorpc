@@ -1,5 +1,5 @@
 // Owner economics formulas (src/core/billing/economics.ts).
-import { computeEconomics, crossedThresholds, fixedCostsMonthEur, formatBytes, monthFraction, type EconomicsRaw } from '../src/core/billing/economics.ts';
+import { aiCapPerClientEur, breakEvenClients, computeEconomics, crossedThresholds, fixedCostsMonthEur, formatBytes, marginPerClientEur, monthFraction, scenario, type EconomicsRaw } from '../src/core/billing/economics.ts';
 
 let failed = 0;
 let passed = 0;
@@ -45,6 +45,17 @@ ok(crossedThresholds(80.5).join() === '50,75', 'crossed thresholds 50/75 at 80.5
 ok(crossedThresholds(100, [90, 50, 100]).join() === '50,90,100', 'custom thresholds sorted');
 ok(crossedThresholds(null).length === 0, 'no budget → no alerts');
 ok(formatBytes(3 * 1024 ** 3) === '3.0 ГБ' && formatBytes(512) === '512 Б', 'storage formatting');
+
+// stage 9: financial plan from config (57.50 € fixed, 10 € price, AI capped at $1.50)
+const cfg = { ...config, plan_limits: { pro: { ai_budget_usd: 1.5 } } };
+ok(aiCapPerClientEur(cfg) === 1.5, 'worst-case AI per client = server cap 1.50 €');
+ok(marginPerClientEur(cfg, 1.5) === 8.1, 'margin per client: 10 − 0.40 Stripe − 1.50 AI = 8.10 €');
+ok(breakEvenClients(cfg, 1.5) === 8, 'break-even: 57.50 / 8.10 → 8 paying clients cover the base budget');
+ok(breakEvenClients(cfg, 0.77) === 7, 'at the modelled 0.77 € AI → 7 clients');
+ok(breakEvenClients({ ...cfg, fees: { ...cfg.fees, subscription_price_eur: 1 } }, 1.5) === null, 'price below per-client cost → no break-even (null, not a negative number)');
+const s100 = scenario(cfg, 100, 1.5);
+ok(s100.revenueEur === 1000 && near(s100.costsEur, 57.5 + 190) && near(s100.profitEur, 752.5), '100 clients: 1 000 € revenue, 247.50 € costs, 752.50 € profit (worst-case AI)');
+ok(scenario(cfg, 0, 1.5).profitEur === -57.5, '0 clients: the base budget is the loss');
 
 console.log(`verify-economics: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
