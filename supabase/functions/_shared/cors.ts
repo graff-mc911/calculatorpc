@@ -1,4 +1,4 @@
-// CORS for browser calls. Set ALLOWED_ORIGINS="https://scblight.vercel.app,https://calculatorpc.com" in function secrets.
+// CORS for browser calls. Set ALLOWED_ORIGINS="https://maistro.pro,<test site>" in function secrets.
 // Without it, falls back to "*" (same as legacy functions) so nothing breaks before configuration.
 export function corsHeaders(req: Request): Record<string, string> {
   const allowed = (Deno.env.get("ALLOWED_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);

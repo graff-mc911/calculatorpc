@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
-const SITE = 'https://calculatorpc.com';
-const DEFAULT_TITLE = 'Construction Project Calculator (CPC)';
+/** Canonical origin (ChatGPT Sites + custom domain, see SITES_DEPLOY.md). */
+export const SITE = 'https://maistro.pro';
+const DEFAULT_TITLE = 'MAISTRO — Smart Work';
 const DEFAULT_DESC =
-  'Construction Project Calculator (CPC) is a global construction calculator and invoice app with 24 languages, 21 currencies, PDF invoices, receipt tracking and client management.';
+  'MAISTRO Smart Work — розрахунки робіт і матеріалів, об’єкти, фінанси, чеки та документи для майстрів і малого бізнесу.';
 
 type MetaRule = {
   title: string;
@@ -16,23 +17,23 @@ type MetaRule = {
 function metaForPath(pathname: string): MetaRule {
   if (pathname === '/privacy') {
     return {
-      title: 'Privacy Policy | CPC',
-      description: 'Privacy Policy for Construction Project Calculator (CPC).',
+      title: 'Privacy Policy | MAISTRO',
+      description: 'Privacy Policy for MAISTRO Smart Work.',
       noindex: true,
     };
   }
   if (pathname === '/terms') {
     return {
-      title: 'Terms of Service | CPC',
-      description: 'Terms of Service for Construction Project Calculator (CPC).',
+      title: 'Terms of Service | MAISTRO',
+      description: 'Terms of Service for MAISTRO Smart Work.',
       noindex: true,
     };
   }
   if (pathname === '/login') {
-    return { title: 'Log in | CPC', noindex: true };
+    return { title: 'Log in | MAISTRO', noindex: true };
   }
   if (pathname === '/signup') {
-    return { title: 'Sign up | CPC', noindex: true };
+    return { title: 'Sign up | MAISTRO', noindex: true };
   }
   if (pathname === '/' || pathname === '') {
     return {
@@ -66,7 +67,7 @@ function upsertCanonical(href: string) {
 
 /**
  * Keep <title>, canonical, and robots in sync with the SPA route.
- * Stops Google from treating /privacy as the main calculatorpc.com listing.
+ * Stops Google from treating /privacy as the main maistro.pro listing.
  */
 export function DocumentMeta() {
   const { pathname } = useLocation();

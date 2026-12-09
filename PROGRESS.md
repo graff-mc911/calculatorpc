@@ -6,8 +6,8 @@
 |---|---|---|
 | 1 | Аудит, резервні копії, план міграції | ✅ 2026-12-09 — `MIGRATION_PLAN.md`, `COSTS.md` (бекап production-бази робить власник) |
 | 2 | Перехід на ChatGPT Sites | ✅ Код готовий 2026-12-09 — `npm run build:sites`, Worker `sites/handler.mjs`, `SITES_DEPLOY.md`; публікацію робить власник через Codex |
-| 3 | Домен maistro.pro | ⏳ Далі (купівля — після погодження) |
-| 4 | Оптимізація AI | ○ |
+| 3 | Домен maistro.pro | ✅ Код готовий 2026-12-09 (купівля домену й DNS — власник, після погодження; кроки в `SITES_DEPLOY.md`) |
+| 4 | Оптимізація AI | ⏳ Далі |
 | 5 | Контроль витрат, панель власника | ○ |
 | 6 | Підписка й налаштовувані ліміти | ○ |
 | 7 | Масштабування | ○ |
@@ -25,6 +25,14 @@
 - `vercel.json` поки лишається джерелом правил (старий сайт працює до підтвердження нового); видалення — етап 10.
 - Перевірка: `verify-sites` 25/25, e2e `sites-flow` 20/20 (обидва режими, справжні заголовки Worker'а, без порушень CSP), додано в CI.
 - Не перевірено: справжня платформа Sites — публікацію може зробити лише власник (`SITES_DEPLOY.md`).
+
+### Етап 3 — що зроблено
+- Єдина адреса `https://maistro.pro`: canonical, Open Graph, sitemap, robots, мета-теги сторінок (`DocumentMeta.SITE`), назви сторінок MAISTRO замість CPC.
+- www → maistro.pro — у Worker'і (301 зі збереженням шляху).
+- `.env.example` і `cors.ts`: `ALLOWED_ORIGINS` / `SITE_URL` для maistro.pro (Stripe success/cancel і портал беруть `SITE_URL`).
+- Тест `verify-pwa` (+4): усі адреси в index.html/sitemap/robots — тільки maistro.pro.
+- Не змінено: email підтримки `support@calculatorpc.com` — поки немає пошти на maistro.pro.
+- Власник: купити/підтвердити домен, DNS-записи з налаштувань Sites, Supabase Site URL/Redirect URLs, секрети `ALLOWED_ORIGINS`/`SITE_URL`.
 
 ---
 
