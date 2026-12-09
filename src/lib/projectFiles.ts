@@ -1,3 +1,4 @@
+import { fetchAllPages } from './paginate';
 import { explainUploadError } from './quotaApi';
 import { supabase } from './supabase';
 
@@ -101,10 +102,12 @@ export async function uploadProjectFile(input: {
 }
 
 export async function listProjectFiles(opts: { projectId?: string | null; trash?: boolean } = {}): Promise<ProjectFile[]> {
-  let q = supabase.from('project_files').select('*').order('created_at', { ascending: false });
-  if (opts.projectId) q = q.eq('project_id', opts.projectId);
-  q = opts.trash ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
-  const { data, error } = await q;
+  const { data, error } = await fetchAllPages((from, to) => {
+    let q = supabase.from('project_files').select('*');
+    if (opts.projectId) q = q.eq('project_id', opts.projectId);
+    q = opts.trash ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
+    return q.order('created_at', { ascending: false }).order('id').range(from, to);
+  });
   if (error) {
     if (isMissing(error)) throw new StorageNotReadyError();
     throw error;

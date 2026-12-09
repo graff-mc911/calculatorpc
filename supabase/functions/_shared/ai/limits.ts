@@ -25,6 +25,9 @@ export type QuotaState = {
   ai_budget_micros?: { used: number; limit: number | null };
 };
 
+/** Concurrency slots held while a model call runs (migration 20261209130002_ai_capacity). */
+export type AiSlots = { acquire: () => Promise<string | null>; release: (slot: string) => Promise<void> };
+
 /** Monthly request quota (owner-configured). kind 'ai' → ai-router modes, 'receipt' → receipt scans. */
 export function checkQuota(kind: 'ai' | 'receipt', q: QuotaState | null | undefined): { ok: true } | { ok: false; reason: 'quota_ai' | 'quota_receipts' } {
   const entry = kind === 'ai' ? q?.ai_requests : q?.receipt_scans;

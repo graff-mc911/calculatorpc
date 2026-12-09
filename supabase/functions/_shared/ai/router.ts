@@ -1,6 +1,6 @@
 // Core of ai-router without Deno APIs: testable with a fake provider and fake usage store.
 import { AI_RESULT_JSON_SCHEMA, AI_MODES, validateAiResult, type AiMode, type AiResult } from './schema.ts';
-import { AI_TIMEOUT_MS, MAX_IMAGES, MAX_TEXT_CHARS, checkImageDataUrl, checkLimits, checkQuota, type Plan, type QuotaState, type UsageCounters } from './limits.ts';
+import { AI_TIMEOUT_MS, MAX_IMAGES, MAX_TEXT_CHARS, checkImageDataUrl, checkLimits, checkQuota, type Plan, type AiSlots, type QuotaState, type UsageCounters } from './limits.ts';
 import { costMicros } from './pricing.ts';
 import { chooseTier, DEFAULT_MODELS, TIER_MAX_OUTPUT_TOKENS, type Tier } from './models.ts';
 import { redactPII } from './privacy.ts';
@@ -38,12 +38,14 @@ export type RouterDeps = {
   globalBlocked?: boolean;
   /** Per-client monthly quotas from app_config.plan_limits (+ packs); absent → only the built-in limits. */
   quota?: QuotaState | null;
+  /** Overload protection (ai_acquire_slot / ai_release_slot): null from acquire → 503 busy, model not called. */
+  slots?: AiSlots;
   now?: () => number;
 };
 
 export type RouterOutput =
   | { status: 200; body: { result: AiResult; usage: { input_tokens: number; output_tokens: number } } }
-  | { status: 400 | 402 | 429 | 502 | 504; body: { error: string } };
+  | { status: 400 | 402 | 429 | 502 | 503 | 504; body: { error: string } };
 
 export async function handleAiRequest(input: RouterInput, deps: RouterDeps): Promise<RouterOutput> {
   const now = deps.now ?? (() => Date.now());
@@ -69,6 +71,8 @@ export async function handleAiRequest(input: RouterInput, deps: RouterDeps): Pro
   const quota = checkQuota('ai', deps.quota);
   if (!quota.ok) return { status: 429, body: { error: quota.reason } };
   if (deps.globalBlocked) return { status: 429, body: { error: 'global_budget' } };
+  const slot = deps.slots ? await deps.slots.acquire() : null;
+  if (deps.slots && !slot) return { status: 503, body: { error: 'busy' } };
 
   // ---- call model ----
   const safeText = redactPII(text);
@@ -119,5 +123,7 @@ export async function handleAiRequest(input: RouterInput, deps: RouterDeps): Pro
     const code = e instanceof AiProviderError ? e.code : 'upstream';
     await deps.recordUsage({ ...usage, status: code === 'timeout' ? 'timeout' : 'upstream_error', latency_ms: now() - started });
     return code === 'timeout' ? { status: 504, body: { error: 'ai_timeout' } } : { status: 502, body: { error: 'ai_unavailable' } };
+  } finally {
+    if (slot && deps.slots) await deps.slots.release(slot).catch(() => {});
   }
 }

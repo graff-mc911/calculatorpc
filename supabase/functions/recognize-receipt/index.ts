@@ -54,6 +54,22 @@ Deno.serve(async (req) => {
     models,
     globalBlocked,
     quota: qErr ? null : quota,
+    slots: {
+      // Missing function (migration not applied) → no slot limit rather than refusing every request.
+      acquire: async () => {
+        const { data: slot, error: sErr } = await admin.rpc("ai_acquire_slot", { p_user: user.id });
+        if (sErr) {
+          console.error("ai_acquire_slot failed", sErr.code);
+          return "unlimited";
+        }
+        return typeof slot === "string" ? slot : null;
+      },
+      release: async (slot) => {
+        if (slot === "unlimited") return;
+        const { error: rErr } = await admin.rpc("ai_release_slot", { p_slot: slot });
+        if (rErr) console.error("ai_release_slot failed", rErr.code);
+      },
+    },
     plan: planFromSubscription(sub?.status, sub?.trial_end ?? null),
     counters: {
       lastMinute: Number(c?.last_minute ?? 0),

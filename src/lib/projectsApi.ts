@@ -1,3 +1,4 @@
+import { fetchAllPages } from './paginate';
 import { supabase } from './supabase';
 import type { ExpenseCategory } from './expenseCategories';
 import {
@@ -106,11 +107,15 @@ async function requireUserId(): Promise<string> {
 
 export async function listProjects(): Promise<Project[]> {
   const uid = await requireUserId();
-  const { data, error } = await supabase
-    .from('projects')
-    .select('*')
-    .eq('user_id', uid)
-    .order('updated_at', { ascending: false });
+  const { data, error } = await fetchAllPages((from, to) =>
+    supabase
+      .from('projects')
+      .select('*')
+      .eq('user_id', uid)
+      .order('updated_at', { ascending: false })
+      .order('id')
+      .range(from, to),
+  );
 
   if (error) {
     if (isMissingRelation(error)) throw new ProjectsSchemaMissingError();

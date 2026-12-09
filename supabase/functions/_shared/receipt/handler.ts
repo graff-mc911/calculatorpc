@@ -1,5 +1,5 @@
 // recognize-receipt core without Deno APIs: same limits, usage accounting and provider as ai-router.
-import { AI_TIMEOUT_MS, checkImageDataUrl, checkLimits, checkQuota, type Plan, type QuotaState, type UsageCounters } from '../ai/limits.ts';
+import { AI_TIMEOUT_MS, checkImageDataUrl, checkLimits, checkQuota, type Plan, type AiSlots, type QuotaState, type UsageCounters } from '../ai/limits.ts';
 import { costMicros } from '../ai/pricing.ts';
 import { AiProviderError, type AiProvider } from '../ai/provider.ts';
 import type { UsageRecord } from '../ai/router.ts';
@@ -18,12 +18,14 @@ export type ReceiptDeps = {
   globalBlocked?: boolean;
   /** Per-client monthly quotas from app_config.plan_limits (+ packs); absent → only the built-in limits. */
   quota?: QuotaState | null;
+  /** Overload protection (ai_acquire_slot / ai_release_slot): null from acquire → 503 busy, model not called. */
+  slots?: AiSlots;
   now?: () => number;
 };
 
 export type ReceiptOutput =
   | { status: 200; body: { ok: true; data: ReturnType<typeof toLegacyPayload> } }
-  | { status: 400 | 402 | 429 | 502 | 504; body: { error: string } };
+  | { status: 400 | 402 | 429 | 502 | 503 | 504; body: { error: string } };
 
 export async function handleReceiptRequest(input: Record<string, unknown>, deps: ReceiptDeps): Promise<ReceiptOutput> {
   const now = deps.now ?? (() => Date.now());
@@ -40,6 +42,8 @@ export async function handleReceiptRequest(input: Record<string, unknown>, deps:
   const quota = checkQuota('receipt', deps.quota);
   if (!quota.ok) return { status: 429, body: { error: quota.reason } };
   if (deps.globalBlocked) return { status: 429, body: { error: 'global_budget' } };
+  const slot = deps.slots ? await deps.slots.acquire() : null;
+  if (deps.slots && !slot) return { status: 503, body: { error: 'busy' } };
 
   const model = (deps.models ?? DEFAULT_MODELS).vision;
   const started = now();
@@ -86,5 +90,7 @@ export async function handleReceiptRequest(input: Record<string, unknown>, deps:
     const code = e instanceof AiProviderError ? e.code : 'upstream';
     await deps.recordUsage({ ...usage, status: code === 'timeout' ? 'timeout' : 'upstream_error', latency_ms: now() - started });
     return code === 'timeout' ? { status: 504, body: { error: 'ai_timeout' } } : { status: 502, body: { error: 'ai_unavailable' } };
+  } finally {
+    if (slot && deps.slots) await deps.slots.release(slot).catch(() => {});
   }
 }

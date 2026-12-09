@@ -1,3 +1,4 @@
+import { fetchAllPages } from './paginate';
 import { supabase } from './supabase';
 import type { IsoDate } from '../core/calendar/month';
 import { validateEvent, type CalendarEventInput, type EventKind } from '../core/calendar/events';
@@ -41,14 +42,18 @@ const COLUMNS =
   'id, owner_id, project_id, title, kind, event_date, start_time, end_time, notes, done, created_at, updated_at';
 
 export async function listEvents(from: IsoDate, to: IsoDate): Promise<CalendarEvent[]> {
-  const { data, error } = await supabase
-    .from('calendar_events')
-    .select(COLUMNS)
-    .is('deleted_at', null)
-    .gte('event_date', from)
-    .lte('event_date', to)
-    .order('event_date')
-    .order('start_time', { nullsFirst: true });
+  const { data, error } = await fetchAllPages((a, b) =>
+    supabase
+      .from('calendar_events')
+      .select(COLUMNS)
+      .is('deleted_at', null)
+      .gte('event_date', from)
+      .lte('event_date', to)
+      .order('event_date')
+      .order('start_time', { nullsFirst: true })
+      .order('id')
+      .range(a, b),
+  );
   if (error) fail(error);
   return (data || []) as CalendarEvent[];
 }

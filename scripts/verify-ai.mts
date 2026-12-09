@@ -151,6 +151,25 @@ async function run(input: Record<string, unknown>, behaviour: ConstructorParamet
   ok(over.status === 429 && 'error' in over.body && over.body.error === 'budget', 'owner-set client budget ($0.50) overrides the built-in $1.50');
 }
 
+// ---- overload protection: concurrency slots ----
+{
+  const held = new Set<string>();
+  let n = 0;
+  const slots = (cap: number) => ({
+    acquire: async () => (held.size >= cap ? null : (held.add(`s${++n}`), `s${n}`)),
+    release: async (s: string) => void held.delete(s),
+  });
+  const busyProvider = new FakeProvider('ok');
+  held.add('other');
+  const busy = await handleAiRequest({ mode: 'calculator', text: 'x' }, { provider: busyProvider, plan: 'pro', counters: pro, slots: slots(1), recordUsage: async () => {} });
+  ok(busy.status === 503 && 'error' in busy.body && busy.body.error === 'busy' && !busyProvider.last, 'service at capacity → 503 busy, model not called');
+  held.clear();
+  const okRun = await handleAiRequest({ mode: 'calculator', text: 'x' }, { provider: new FakeProvider('ok'), plan: 'pro', counters: pro, slots: slots(1), recordUsage: async () => {} });
+  ok(okRun.status === 200 && held.size === 0, 'slot released after a successful answer');
+  const failRun = await handleAiRequest({ mode: 'calculator', text: 'x' }, { provider: new FakeProvider('timeout'), plan: 'pro', counters: pro, slots: slots(1), recordUsage: async () => {} });
+  ok(failRun.status >= 500 && held.size === 0, 'slot released after an upstream error too');
+}
+
 // ---- AI Router: cheapest model that fits the task ----
 {
   const IMG = 'data:image/jpeg;base64,' + 'A'.repeat(400);
