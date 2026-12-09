@@ -96,6 +96,22 @@ const SB = `https://${SUPABASE_REF}.supabase.co`;
   check(errors.length === 0, `no page errors (${errors.join('; ')})`);
   await ctx.close();
 }
+{
+  // Sites stage 8: privacy policy names every processor and says how to export / delete data
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await installSupabaseMock(page, { loggedIn: false });
+  await page.goto(`${BASE}/privacy`, { waitUntil: 'networkidle' });
+  const proc = (await page.getByTestId('processors').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  check(['Supabase', 'OpenAI', 'Stripe', 'ChatGPT Sites'].every((x) => proc.includes(x)), 'privacy policy lists Supabase, OpenAI, Stripe, ChatGPT Sites');
+  check(proc.includes('не має доступу до ваших об’єктів'), 'privacy policy: admin has no access to client documents');
+  const how = await page.getByTestId('rights-how').innerText().catch(() => '');
+  check(how.includes('«Архів, кошик і резервна копія»') && how.includes('«Безпека та вхід»'), 'privacy policy points to the real export and deletion screens');
+  check(errors.length === 0, `no page errors (${errors.join('; ')})`);
+  await ctx.close();
+}
 
 await browser.close();
 console.log(`\n${passed} passed, ${failed} failed`);
