@@ -318,6 +318,16 @@ function SettingsForm({ config, onSaved }: { config: EconomicsRaw['config']; onS
       setStatus({ ok: false, text: 'Значення не можуть бути відʼємними' });
       return;
     }
+    const counts = Object.values(limits).flatMap((l) => [l.ai_requests_month, l.receipt_scans_month]);
+    if (counts.some((v) => v !== undefined && (!Number.isInteger(v) || v < 0))) {
+      setStatus({ ok: false, text: 'Ліміти запитів і сканувань — цілі числа від 0' });
+      return;
+    }
+    const amounts = Object.values(limits).flatMap((l) => [l.storage_gb, l.ai_budget_usd]);
+    if (amounts.some((v) => v !== undefined && (!Number.isFinite(v) || v < 0))) {
+      setStatus({ ok: false, text: 'Ліміти плану не можуть бути відʼємними' });
+      return;
+    }
     if (Object.values(prices).some((p) => !(p.input >= 0) || !(p.output >= 0))) {
       setStatus({ ok: false, text: 'Ціни моделей не можуть бути відʼємними' });
       return;

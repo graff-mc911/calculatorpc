@@ -49,11 +49,21 @@ export function createHandler(config) {
       }
       const pathname = url.pathname;
       if (pathname === '/' || pathname === '/index.html') return indexResponse(request.method, pathname);
-      if (spaRoute.test(pathname)) return indexResponse(request.method, pathname);
+      const hasAssets = Boolean(env && env.ASSETS && typeof env.ASSETS.fetch === 'function');
+      // Like Vercel: an existing file wins over the rewrite. The rewrite pattern only excludes known
+      // extensions, so files such as /vendor/tesseract/worker.min.js or *.wasm.js also match it.
+      if (spaRoute.test(pathname)) {
+        const fileLike = /\.[A-Za-z0-9]+$/.test(pathname.slice(pathname.lastIndexOf('/') + 1));
+        if (fileLike && hasAssets) {
+          const res = await env.ASSETS.fetch(request);
+          if (res.status !== 404) return decorate(res, pathname);
+        }
+        return indexResponse(request.method, pathname);
+      }
 
       // A real file (asset, icon, manifest, sw.js, offline.html…): never answer with index.html,
       // or a missing script would be parsed as HTML.
-      if (env && env.ASSETS && typeof env.ASSETS.fetch === 'function') {
+      if (hasAssets) {
         const res = await env.ASSETS.fetch(request);
         return decorate(res, pathname);
       }

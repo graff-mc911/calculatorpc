@@ -99,6 +99,10 @@ async function open({ owner }) {
   check(!t.calls.includes('PATCH /rest/v1/app_config'), 'nothing saved on invalid input');
 
   await settings.locator('input[name="budget.alert_thresholds"]').fill('90, 50, 75');
+  await settings.locator('input[name="limits.pro.ai_requests_month"]').fill('200.5');
+  await settings.getByRole('button', { name: 'Зберегти налаштування' }).click();
+  check((await settings.getByRole('status').innerText()).includes('цілі числа'), 'fractional request quota rejected');
+  check(!t.calls.includes('PATCH /rest/v1/app_config'), 'nothing saved with a fractional quota');
   await settings.locator('input[name="budget.ai_monthly_eur"]').fill('80');
   await settings.locator('input[name="limits.pro.ai_requests_month"]').fill('250');
   await settings.locator('input[name="prices.gpt-6-luna.input"]').fill('0.07');

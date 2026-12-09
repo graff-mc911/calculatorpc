@@ -89,3 +89,18 @@ DO $$ BEGIN
   RAISE NOTICE 'OK a user without a storage quota uploads as before';
 END $$;
 ROLLBACK;
+
+-- bad owner input (fraction, text, negative) never breaks quotas for everyone on the plan
+BEGIN;
+INSERT INTO auth.users (id, email) VALUES ('cccccccc-0000-4000-8000-000000000009', 'pro2@test.local');
+UPDATE public.subscriptions SET status = 'active' WHERE user_id = 'cccccccc-0000-4000-8000-000000000009';
+UPDATE public.app_config SET value = jsonb_set(jsonb_set(jsonb_set(value, '{pro,ai_requests_month}', '200.5'),
+  '{pro,receipt_scans_month}', '"lots"'), '{pro,storage_gb}', '-1') WHERE key = 'plan_limits';
+SET LOCAL ROLE service_role;
+DO $$ DECLARE q jsonb := public.plan_quota_state('cccccccc-0000-4000-8000-000000000009'); BEGIN
+  IF (q -> 'ai_requests' ->> 'limit')::int <> 200 OR q -> 'receipt_scans' ->> 'limit' IS NOT NULL OR q -> 'storage_bytes' ->> 'limit' IS NOT NULL THEN
+    RAISE EXCEPTION 'tolerant limits wrong: %', q;
+  END IF;
+  RAISE NOTICE 'OK 200.5 → 200, text or negative limit → no limit; no error for the whole plan';
+END $$;
+ROLLBACK;

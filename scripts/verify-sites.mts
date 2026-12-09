@@ -16,6 +16,7 @@ const config = sitesConfig(HTML);
 const h = createHandler(config);
 const files: Record<string, { body: string; type: string }> = {
   '/assets/js/index-abc.js': { body: 'console.log(1)', type: 'text/javascript' },
+  '/vendor/tesseract/worker.min.js': { body: 'self.ocr=1', type: 'text/javascript' },
   '/manifest.json': { body: '{}', type: 'application/json' },
   '/sw.js': { body: '', type: 'text/javascript' },
   '/offline.html': { body: '<p>offline</p>', type: 'text/html' },
@@ -59,6 +60,10 @@ for (const p of ['/', '/index.html', '/reset-password', '/login', '/projects/123
   const r = await get('/assets/js/missing.js');
   ok(r.status === 404 && !(await r.text()).includes('<title>'), 'missing script → 404, never index.html');
   const noAssets = await get('/assets/js/index-abc.js', {});
+  const ocr = await get('/vendor/tesseract/worker.min.js');
+  ok(ocr.status === 200 && (await ocr.text()) === 'self.ocr=1', 'OCR worker file served from ASSETS although it matches the SPA rewrite');
+  const missingJs = await get('/vendor/tesseract/missing.wasm.js');
+  ok(missingJs.status === 200 && (await missingJs.text()) === HTML, 'missing file under the rewrite falls back to index.html (same as Vercel)');
   ok(noAssets.status === 404, 'without ASSETS binding files are not faked');
   const route = await get('/reset-password', {});
   ok(route.status === 200 && (await route.text()) === HTML, 'without ASSETS binding app routes still work (static-first platforms)');

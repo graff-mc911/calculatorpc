@@ -75,6 +75,11 @@ for (const [mode, port] of [['assets', 4181], ['static-first', 4182]]) {
   check(manifest.ok() && (await manifest.json()).short_name === 'MAISTRO', `[${mode}] manifest.json is the real file`);
   const missing = await page.request.get(`${base}/assets/js/does-not-exist.js`);
   check(missing.status() === 404, `[${mode}] missing script → 404, not index.html`);
+  for (const f of ['/vendor/tesseract/worker.min.js', '/vendor/tesseract/tesseract-core-simd-lstm.wasm.js']) {
+    const r = await page.request.get(`${base}${f}`);
+    const body = await r.text();
+    check(r.ok() && !body.trimStart().startsWith('<') && /javascript/.test(r.headers()['content-type'] || ''), `[${mode}] OCR file ${f} served as JavaScript, not index.html`);
+  }
 
   check(errors.length === 0, `[${mode}] no page errors (${errors.join('; ')})`);
   check(cspViolations.length === 0, `[${mode}] no CSP violations under the Worker's real header (${cspViolations.slice(0, 2).join('; ')})`);
