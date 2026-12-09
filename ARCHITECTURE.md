@@ -14,7 +14,7 @@
 | Авторизація | Supabase Auth (email, Google, Apple, MFA TOTP) | |
 | Оплата | Stripe Checkout + Customer Portal + webhook з ідемпотентністю | |
 | AI | OpenAI через **один** серверний модуль `ai-router` | модель і провайдер задаються конфігом |
-| Хостинг | Vercel (статичний SPA) + Supabase | Preview deployments на кожну гілку |
+| Хостинг | **ChatGPT Sites** (гілка `feature/maistro-sites`): статичний SPA + мінімальний Worker (`sites/handler.mjs`) для заголовків і маршрутів; Supabase — дані й серверні функції. Vercel — лише до підтвердження нового сайту | MIGRATION_PLAN.md, SITES_DEPLOY.md |
 | CI | GitHub Actions: typecheck → ESLint → тести → build | з етапу 2 |
 
 Мікросервісів немає: один SPA + набір Edge Functions + одна база.

@@ -17,6 +17,7 @@
 | База даних (Postgres 16 + шим Supabase) | `db-test/run.sh` | ✅ 48 міграцій застосовано з нуля, 8 тестових файлів, 71 перевірка |
 | Міграція старої (production-подібної) бази | `db-test/run-drift.sh` | ✅ 5 перевірок |
 | **Справжній Supabase** (Preview-гілки інтеграції Supabase ↔ GitHub) | автоматично на PR #29 | ✅ усі міграції застосовано на двох Preview-гілках Supabase (коміт cbf29b8); Edge Functions на гілки не деплояться — немає `supabase/config.toml` |
+| ChatGPT Sites: Worker (`sites/handler.mjs`) | `verify-sites` + `node e2e/sites-flow.mjs` після `npm run build:sites` | ✅ 25 + 20 перевірок в емуляторі двох режимів платформи; на справжньому Sites ще не публікувалось |
 | E2E у браузері (mock Supabase, production CSP) | `npm run e2e` | ✅ 13 сценаріїв, 250 перевірок, 0 падінь |
 
 `npm run check` запускає перші п'ять рядків одною командою; GitHub Actions (`.github/workflows/build.yml`) повторює їх і e2e на кожен push.
