@@ -2,6 +2,8 @@
 export type AiMessage = { role: 'system' | 'user'; text: string; images?: string[] };
 
 export type AiRequest = {
+  /** Model chosen by the router for this request; providers fall back to their default. */
+  model?: string;
   messages: AiMessage[];
   jsonSchema: Record<string, unknown>;
   schemaName: string;

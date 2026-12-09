@@ -1,4 +1,5 @@
 import { normalizeDate, normalizeReceipt, parseAmount, toLegacyPayload } from '../supabase/functions/_shared/receipt/receipt.ts';
+import { DEFAULT_MODELS } from '../supabase/functions/_shared/ai/models.ts';
 import { handleReceiptRequest } from '../supabase/functions/_shared/receipt/handler.ts';
 import { AiProviderError, type AiProvider, type AiRequest } from '../supabase/functions/_shared/ai/provider.ts';
 import type { UsageRecord } from '../supabase/functions/_shared/ai/router.ts';
@@ -81,6 +82,7 @@ async function run(input: Record<string, unknown>, behaviour: 'ok' | 'timeout' |
   ok(usage.length === 1 && usage[0].mode === 'receipt' && usage[0].status === 'ok' && usage[0].cost_micros > 0, 'usage recorded with cost');
   ok(provider.last?.imageDetail === 'high' && provider.last.schemaName === 'maistro_receipt', 'high-detail image + receipt schema');
   ok(!JSON.stringify(usage).includes('base64'), 'usage has no image data');
+  ok(provider.last?.model === DEFAULT_MODELS.vision && usage[0].tier === 'vision', 'receipts use the vision model tier');
 }
 {
   const raw = Buffer.alloc(3000, 1).toString('base64');
@@ -89,6 +91,28 @@ async function run(input: Record<string, unknown>, behaviour: 'ok' | 'timeout' |
 }
 ok((await run({ imageUrl: 'http://169.254.169.254/latest' })).out.status === 400, 'imageUrl rejected (no server-side fetch of arbitrary URLs)');
 ok((await run({})).out.status === 400, 'missing image rejected');
+{
+  const provider = new FakeProvider('ok');
+  const out = await handleReceiptRequest({ imageBase64: img }, { provider, plan: 'pro', today, counters: { lastMinute: 0, today: 0, monthCostMicros: 0 }, globalBlocked: true, recordUsage: async () => {} });
+  ok(out.status === 429 && !provider.last, 'global AI budget reached → receipts stop too');
+}
+{
+  const provider = new FakeProvider('ok');
+  const c = { lastMinute: 0, today: 0, monthCostMicros: 0 };
+  const out = await handleReceiptRequest({ imageBase64: img }, { provider, plan: 'pro', today, counters: c, quota: { receipt_scans: { used: 50, limit: 50 }, ai_requests: { used: 0, limit: 200 } }, recordUsage: async () => {} });
+  ok(out.status === 429 && 'error' in out.body && out.body.error === 'quota_receipts' && !provider.last, '50 of 50 scans used → 429 quota_receipts');
+  const ok2 = await handleReceiptRequest({ imageBase64: img }, { provider: new FakeProvider('ok'), plan: 'pro', today, counters: c, quota: { receipt_scans: { used: 10, limit: 75 }, ai_requests: { used: 200, limit: 200 } }, recordUsage: async () => {} });
+  ok(ok2.status === 200, 'scan allowed under its quota even when AI requests are used up');
+}
+{
+  const c = { lastMinute: 0, today: 0, monthCostMicros: 0 };
+  const provider = new FakeProvider('ok');
+  const busy = await handleReceiptRequest({ imageBase64: img }, { provider, plan: 'pro', today, counters: c, slots: { acquire: async () => null, release: async () => {} }, recordUsage: async () => {} });
+  ok(busy.status === 503 && !provider.last, 'receipts: no free slot → 503 busy, model not called');
+  const released: string[] = [];
+  const done = await handleReceiptRequest({ imageBase64: img }, { provider: new FakeProvider('ok'), plan: 'pro', today, counters: c, slots: { acquire: async () => 'r1', release: async (s) => void released.push(s) }, recordUsage: async () => {} });
+  ok(done.status === 200 && released.join() === 'r1', 'receipts: slot released after the scan');
+}
 ok((await run({ imageBase64: 'data:text/html;base64,PGh0bWw+' })).out.status === 400, 'non-image rejected');
 ok((await run({ imageBase64: `data:image/jpeg;base64,${Buffer.alloc(5 * 1024 * 1024).toString('base64')}` })).out.status === 400, 'image > 4 MB rejected');
 {

@@ -222,3 +222,25 @@ export async function syncMyPriceCountry(country: PriceCountryCode) {
   if (error) return false;
   return true;
 }
+
+// ── Owner economics (migration 20261209110000_owner_economics) ──────────────────────────────
+
+export type AppConfigKey = 'fixed_costs_eur' | 'budget' | 'fees' | 'plan_limits' | 'ai_prices';
+
+/** Aggregates for one month ('YYYY-MM-01'); owner-only on the server (raises 42501 otherwise). */
+export async function fetchOwnerEconomics(month: string): Promise<import('../core/billing/economics').EconomicsRaw> {
+  const { data, error } = await supabase.rpc('owner_economics', { p_month: month });
+  if (error) throw error;
+  return data as import('../core/billing/economics').EconomicsRaw;
+}
+
+export async function updateAppConfig(key: AppConfigKey, value: unknown): Promise<void> {
+  const { data, error } = await supabase.from('app_config').update({ value }).eq('key', key).select('key');
+  if (error) throw error;
+  if (!data || data.length === 0) throw new Error('Налаштування не збережено (немає доступу або міграція не застосована)');
+}
+
+export async function acknowledgeBudgetAlert(id: string): Promise<void> {
+  const { error } = await supabase.from('budget_alerts').update({ acknowledged_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw error;
+}

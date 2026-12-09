@@ -11,4 +11,4 @@ Disallow: /account
 Disallow: /owner
 
 # Prefer the marketing homepage over legal pages in search
-Sitemap: https://calculatorpc.com/sitemap.xml
+Sitemap: https://maistro.pro/sitemap.xml

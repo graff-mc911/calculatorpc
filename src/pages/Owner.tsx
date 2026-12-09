@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Pencil, Search } from 'lucide-react';
@@ -43,10 +43,13 @@ import {
   type ChatRoom,
 } from '../lib/chatApi';
 
-type Tab = 'overview' | 'prices' | 'announce' | 'inbox' | 'chat';
+const EconomicsTab = lazy(() => import('../components/owner/EconomicsTab'));
+
+type Tab = 'overview' | 'economics' | 'prices' | 'announce' | 'inbox' | 'chat';
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'overview', label: 'Огляд' },
+  { id: 'economics', label: 'Економіка' },
   { id: 'prices', label: 'Ціни' },
   { id: 'announce', label: 'Оголошення' },
   { id: 'inbox', label: 'Вхідні' },
@@ -90,7 +93,7 @@ export default function Owner() {
 
       <h1 className="text-2xl font-semibold text-white mb-2">Кабінет власника</h1>
       <p className="text-white/45 text-sm mb-6">
-        Користувачі, ціни каталогу, оголошення, вхідні звернення та чат
+        Користувачі, економіка і бюджет, ціни каталогу, оголошення, вхідні звернення та чат
       </p>
 
       <div className="flex gap-2 overflow-x-auto pb-2 mb-6">
@@ -116,6 +119,11 @@ export default function Owner() {
       </div>
 
       {tab === 'overview' && <OverviewTab />}
+      {tab === 'economics' && (
+        <Suspense fallback={<p className="text-white/50 text-sm">Завантаження…</p>}>
+          <EconomicsTab />
+        </Suspense>
+      )}
       {tab === 'prices' && <PricesTab />}
       {tab === 'announce' && <AnnounceTab />}
       {tab === 'inbox' && <InboxTab />}

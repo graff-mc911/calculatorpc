@@ -11,7 +11,7 @@ const check = (c, m) => (c ? (passed++, console.log(`OK: ${m}`)) : (failed++, co
 const U = '11111111-1111-4111-8111-111111111111';
 const days = (n) => new Date(Date.now() + n * 864e5).toISOString();
 
-async function open(sub, functions = {}, path = '/paywall') {
+async function open(sub, functions = {}, path = '/paywall', rpc = undefined) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   const errors = [];
@@ -28,7 +28,7 @@ async function open(sub, functions = {}, path = '/paywall') {
   // stand-ins for Stripe-hosted pages
   await page.route('https://checkout.stripe.test/**', (r) => r.fulfill({ contentType: 'text/html', body: '<h1>Stripe Checkout (stub)</h1>' }));
   await page.route('https://billing.stripe.test/**', (r) => r.fulfill({ contentType: 'text/html', body: '<h1>Stripe Portal (stub)</h1>' }));
-  const store = await installSupabaseMock(page, { calls, stateful: true, tables: { subscriptions: sub ? [{ user_id: U, ...sub }] : [] }, functions: fns });
+  const store = await installSupabaseMock(page, { calls, stateful: true, tables: { subscriptions: sub ? [{ user_id: U, ...sub }] : [] }, functions: fns, rpc });
   await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
   return { ctx, page, errors, calls, bodies, store };
 }
@@ -102,6 +102,31 @@ async function open(sub, functions = {}, path = '/paywall') {
   await hero.waitFor({ timeout: 8000 }).catch(() => {});
   check(/Не активна/.test(await hero.innerText()), 'profile shows expired trial as «Не активна» (was «Пробний період» forever)');
   await t.ctx.close();
+}
+{
+  // Sites stage 6: the subscriber sees this month's usage against the limits set in the owner panel
+  const quota = {
+    plan: 'pro',
+    ai_requests: { used: 200, limit: 200 },
+    receipt_scans: { used: 12, limit: 50 },
+    storage_bytes: { used: 1.5 * 1024 ** 3, limit: 5 * 1024 ** 3 },
+  };
+  const t = await open({ status: 'active', plan: 'pro', stripe_subscription_id: 'sub_1', stripe_customer_id: 'cus_1', current_period_end: days(20) }, {}, '/paywall', { my_quota: { json: quota } });
+  const usage = t.page.getByTestId('usage');
+  await usage.waitFor({ timeout: 8000 }).catch(() => {});
+  const txt = (await usage.innerText().catch(() => '')).replace(/\s+/g, ' ');
+  check(/AI-запити 200 \/ 200/.test(txt) && txt.includes('Ліміт вичерпано'), 'usage: AI 200/200 marked as used up');
+  check(/Сканування чеків 12 \/ 50/.test(txt), 'usage: receipt scans 12/50');
+  check(/Сховище 1\.5 ГБ \/ 5\.0 ГБ/.test(txt), 'usage: storage 1.5 of 5 GB');
+  await t.ctx.close();
+  const legacy = await open({ status: 'active', plan: 'pro', stripe_subscription_id: 'sub_1', stripe_customer_id: 'cus_1' }, {}, '/paywall', {
+    my_quota: { json: { plan: 'none', ai_requests: { used: 3, limit: null }, receipt_scans: { used: 0, limit: null }, storage_bytes: { used: 0, limit: null } } },
+  });
+  const u2 = legacy.page.getByTestId('usage');
+  await u2.waitFor({ timeout: 8000 }).catch(() => {});
+  check(/AI-запити 3 \/ без ліміту/.test((await u2.innerText().catch(() => '')).replace(/\s+/g, ' ')), 'plan without a configured quota shows «без ліміту»');
+  check(legacy.errors.length === 0 && t.errors.length === 0, 'no page errors on usage block');
+  await legacy.ctx.close();
 }
 
 await browser.close();

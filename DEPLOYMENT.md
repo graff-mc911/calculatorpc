@@ -63,6 +63,23 @@ PR `feature/maistro-v2 → main` відкрито для перегляду. В�
 5. Пройти скорочений чек-лист кроку 2 на production.
 6. Окремо, за окремим погодженням: `supabase/manual/2026-12-make-file-buckets-private.sql` (робить сховища чеків/рахунків приватними — код уже працює з підписаними посиланнями в обох режимах).
 
+## Private buckets (міграція `20261209140000`, перед застосуванням до production)
+
+Після міграції чеки (`scanned-documents`), завантажені рахунки (`uploaded-invoices`) і PDF (`invoice-pdfs`)
+відкриваються лише через підписані посилання. Файл, що лежить не в папці свого власника, стане недоступним.
+Перевірка в SQL Editor production (лише читання):
+
+```sql
+SELECT bucket_id, count(*) AS files_outside_owner_folder
+FROM storage.objects
+WHERE bucket_id IN ('scanned-documents', 'uploaded-invoices', 'invoice-pdfs')
+  AND (storage.foldername(name))[1] IS DISTINCT FROM coalesce(owner_id, owner::text)
+GROUP BY bucket_id;
+```
+
+Порожній результат — можна застосовувати. Якщо є рядки — спершу вирішити з власником, що робити з цими файлами (нічого не видаляти).
+Відкат: `UPDATE storage.buckets SET public = true WHERE id IN ('scanned-documents', 'uploaded-invoices');`
+
 ## План відкату
 
 | Що зламалося | Як відкотити | Час |

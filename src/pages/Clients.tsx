@@ -1,3 +1,4 @@
+import { fetchAllPages, fetchByIds } from '../lib/paginate';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Phone, Trash2, Users } from 'lucide-react';
@@ -77,11 +78,15 @@ export const Clients: React.FC = () => {
       if (!userId) return [];
       if (!navigator.onLine) return (await offlineStore.getClients(userId)) as unknown as Client[];
 
-      const { data, error } = await supabase
-        .from('clients')
-        .select('*')
-        .eq('user_id', userId)
-        .order('name', { ascending: true });
+      const { data, error } = await fetchAllPages((from, to) =>
+        supabase
+          .from('clients')
+          .select('*')
+          .eq('user_id', userId)
+          .order('name', { ascending: true })
+          .order('id')
+          .range(from, to),
+      );
 
       if (error) {
         console.error('Помилка завантаження клієнтів:', error);
@@ -129,12 +134,14 @@ export const Clients: React.FC = () => {
     queryKey: ['projects-money-summary', session?.user?.id, projectIds.join(',')],
     enabled: !!session?.user?.id && projectIds.length > 0,
     queryFn: async () => {
+      // many objects → split the id list (URL length) and page past 1000 rows
       const [exp, prep] = await Promise.all([
-        supabase.from('project_expenses').select('project_id, amount').in('project_id', projectIds),
-        supabase
-          .from('project_prepayments')
-          .select('project_id, amount')
-          .in('project_id', projectIds),
+        fetchByIds<{ project_id: string; amount: number }>(projectIds, (ids, from, to) =>
+          supabase.from('project_expenses').select('project_id, amount').in('project_id', ids).order('id').range(from, to),
+        ),
+        fetchByIds<{ project_id: string; amount: number }>(projectIds, (ids, from, to) =>
+          supabase.from('project_prepayments').select('project_id, amount').in('project_id', ids).order('id').range(from, to),
+        ),
       ]);
       if (exp.error) throw exp.error;
       if (prep.error) throw prep.error;
@@ -157,10 +164,14 @@ export const Clients: React.FC = () => {
     queryKey: ['invoices-client-rollups', session?.user?.id],
     enabled: !!session?.user?.id,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('invoices')
-        .select('id, client_id, status, total_gross, gross_total')
-        .eq('user_id', session!.user!.id);
+      const { data, error } = await fetchAllPages((from, to) =>
+        supabase
+          .from('invoices')
+          .select('id, client_id, status, total_gross, gross_total')
+          .eq('user_id', session!.user!.id)
+          .order('id')
+          .range(from, to),
+      );
       if (error) throw error;
       return data || [];
     },

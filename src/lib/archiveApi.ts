@@ -145,7 +145,28 @@ export const BACKUP_TABLES = [
   'calendar_events',
   'project_files',
   'activity_log',
+  // GDPR art. 15/20: everything else stored about the person (Sites stage 8)
+  'invoice_items',
+  'subscriptions',
+  'ai_usage',
+  'usage_packs',
+  'user_app_meta',
+  'contact_threads',
+  'contact_messages',
 ];
+
+/**
+ * Tables the app owner can also read for other people (support inbox, country stats). The export always
+ * filters them to the person's own rows, so the owner's own export never contains other users' data.
+ * contact_messages: messages of the person's own threads (including the support replies to them).
+ */
+export const BACKUP_OWN_FILTER: Record<string, string> = {
+  subscriptions: 'user_id',
+  ai_usage: 'owner_id',
+  usage_packs: 'user_id',
+  user_app_meta: 'user_id',
+  contact_threads: 'user_id',
+};
 
 const MAX_FILES_BYTES = 200 * 1024 * 1024;
 
@@ -163,7 +184,10 @@ export async function collectBackup(opts: {
     const rows: Row[] = [];
     // page through in chunks of 1000 (PostgREST default max)
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await supabase.from(t).select('*').range(from, from + 999);
+      let q = supabase.from(t).select('*');
+      if (BACKUP_OWN_FILTER[t]) q = q.eq(BACKUP_OWN_FILTER[t], user.id);
+      if (t === 'contact_messages') q = q.in('thread_id', (tables.contact_threads || []).map((r) => String(r.id)).concat('00000000-0000-0000-0000-000000000000'));
+      const { data, error } = await q.range(from, from + 999);
       if (error) {
         missing.push({ table: t, reason: isSchemaMissing(error) ? 'not_created' : error.message });
         break;

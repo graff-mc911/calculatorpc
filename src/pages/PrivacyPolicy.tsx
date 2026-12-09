@@ -21,7 +21,7 @@ export const PrivacyPolicy: React.FC = () => {
 
         <div className="bg-white rounded-2xl shadow-sm p-8">
           <h1 className="text-3xl font-bold text-slate-900 mb-6">{t('privacyPolicy')}</h1>
-          <p className="text-sm text-slate-500 mb-8">{t('lastUpdated')}: March 27, 2026</p>
+          <p className="text-sm text-slate-500 mb-8">{t('lastUpdated')}: 2026-12-09</p>
 
           <div className="prose prose-slate max-w-none space-y-6">
             <section>
@@ -73,6 +73,7 @@ export const PrivacyPolicy: React.FC = () => {
                 <li>{t('userRightsDelete')}</li>
                 <li>{t('userRightsExport')}</li>
               </ul>
+              <p className="text-slate-700 leading-relaxed mt-3" data-testid="rights-how">{t('privRightsHow', { archive: t('archiveBackup'), security: t('securityLogin') })}</p>
             </section>
 
             <section>
@@ -88,6 +89,17 @@ export const PrivacyPolicy: React.FC = () => {
               <p className="text-slate-700 leading-relaxed">
                 {t('thirdPartyText')}
               </p>
+            </section>
+
+            <section data-testid="processors">
+              <h2 className="text-xl font-semibold text-slate-900 mb-3">{t('privProcessorsTitle')}</h2>
+              <ul className="list-disc pl-6 space-y-2 text-slate-700">
+                <li>{t('privProcSupabase')}</li>
+                <li>{t('privProcOpenAi')}</li>
+                <li>{t('privProcStripe')}</li>
+                <li>{t('privProcHosting')}</li>
+              </ul>
+              <p className="text-slate-700 leading-relaxed mt-3">{t('privAdminNoAccess')}</p>
             </section>
 
             <section>

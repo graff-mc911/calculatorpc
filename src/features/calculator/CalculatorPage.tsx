@@ -23,7 +23,7 @@ import { workItemsFromResult } from '../../core/calc/toWorkItems';
 import { FIELD_DEFS, WORK_LIST, WORKS } from '../../core/calc/works';
 import type { CalcResult, FieldKey, Values, WorkType } from '../../core/calc/types';
 import { formatCents, toCents } from '../../core/money';
-import { askAi, fileToDataUrl, AiError, type AiResult } from '../ai/aiClient';
+import { askAi, fileToDataUrl, AiError, AI_IMAGE_MAX_SIDE, type AiResult } from '../ai/aiClient';
 import { useVoiceInput } from './useVoiceInput';
 import { buildEstimatePdf, type EstimateCompany } from './estimatePdf';
 import { shareFile } from '../../lib/share';
@@ -39,7 +39,8 @@ import { dataUrlToBlob, StorageNotReadyError, uploadProjectFile } from '../../li
 const POPULAR: WorkType[] = ['screed', 'tiling', 'painting', 'plaster', 'drywall', 'flooring', 'concrete', 'masonry'];
 const MAX_PHOTOS = 4;
 
-type Photo = { name: string; dataUrl: string; annotated?: string };
+/** original: the untouched file (saved to the object); dataUrl: 1600 px for display/annotation; aiDataUrl: 1024 px for AI. */
+type Photo = { name: string; original: File; dataUrl: string; aiDataUrl: string; annotated?: string };
 type Estimate = { key: FieldKey; value: number; unit: string };
 
 /** Parse "4,20" / "4.2" → 4.2; empty → undefined. */
@@ -167,7 +168,7 @@ export default function CalculatorPage() {
       const ai = await askAi({
         mode: photos.length ? 'photo' : 'calculator',
         text: [workType ? `Вид робіт: ${WORKS[workType].label}.` : '', description].join(' ').trim(),
-        images: photos.map((p) => p.dataUrl),
+        images: photos.map((p) => p.aiDataUrl),
         language: 'uk',
       });
       const wt = (workType || (ai.work_type && ai.work_type in WORKS ? (ai.work_type as WorkType) : null)) as WorkType | null;
@@ -219,7 +220,9 @@ export default function CalculatorPage() {
     if (room <= 0) return setError(`Максимум ${MAX_PHOTOS} фото`);
     const list = Array.from(files).filter((f) => f.type.startsWith('image/')).slice(0, room);
     try {
-      const added = await Promise.all(list.map(async (f) => ({ name: f.name, dataUrl: await fileToDataUrl(f) })));
+      const added = await Promise.all(
+        list.map(async (f) => ({ name: f.name, original: f, dataUrl: await fileToDataUrl(f), aiDataUrl: await fileToDataUrl(f, AI_IMAGE_MAX_SIDE, 0.8) })),
+      );
       setPhotos((p) => [...p, ...added]);
     } catch {
       setError('Не вдалося прочитати фото');
@@ -276,7 +279,7 @@ export default function CalculatorPage() {
       let filesNote = '';
       try {
         for (const p of photos) {
-          const orig = await uploadProjectFile({ blob: dataUrlToBlob(p.dataUrl), projectId, category: 'photo', originalName: p.name });
+          const orig = await uploadProjectFile({ blob: p.original, projectId, category: 'photo', originalName: p.name });
           if (p.annotated) {
             await uploadProjectFile({ blob: dataUrlToBlob(p.annotated), projectId, category: 'photo_annotated', originalName: `розмітка-${p.name}`, derivedFrom: orig.id });
           }

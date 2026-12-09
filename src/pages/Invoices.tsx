@@ -1,3 +1,4 @@
+import { fetchAllPages } from '../lib/paginate';
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -924,11 +925,15 @@ export const Invoices: React.FC = () => {
         }));
       }
 
-      const { data, error } = await supabase
-        .from('invoices')
-        .select('*, clients(name)')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
+      const { data, error } = await fetchAllPages((from, to) =>
+        supabase
+          .from('invoices')
+          .select('*, clients(name)')
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .order('id')
+          .range(from, to),
+      );
 
       if (error) {
         console.error('LOAD INVOICES ERROR:', error);

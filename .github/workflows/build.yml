@@ -57,3 +57,11 @@ jobs:
           node e2e/billing-flow.mjs http://localhost:4173
           node e2e/i18n-flow.mjs http://localhost:4173
           node e2e/responsive-flow.mjs http://localhost:4173
+          node e2e/owner-economics-flow.mjs http://localhost:4173
+      - name: ChatGPT Sites build (Worker + static) and browser test
+        env:
+          VITE_SUPABASE_URL: https://dnqudrucyypmfuskyfjw.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci-mock-anon-key
+        run: |
+          npm run build:sites
+          node e2e/sites-flow.mjs

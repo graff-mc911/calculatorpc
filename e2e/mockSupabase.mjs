@@ -133,6 +133,14 @@ export async function installSupabaseMock(page, opts = {}) {
       if (h) return route.fulfill(h);
       return route.fulfill({ status: 404, json: { error: 'not_found' } });
     }
+    // opts.rpc: { name: response | (request) => response } for /rest/v1/rpc/<name>
+    const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)/);
+    if (rpc && opts.rpc?.[rpc[1]]) {
+      calls?.push(`POST /rest/v1/rpc/${rpc[1]}`);
+      const h = opts.rpc[rpc[1]];
+      return route.fulfill(typeof h === 'function' ? await h(route.request()) : h);
+    }
+    if (rpc) return route.fulfill({ json: false });
     const m = url.pathname.match(/^\/rest\/v1\/([a-z_]+)/);
     if (m && store) return route.fulfill(handleStateful(store, m[1], url, route.request(), calls, opts.reject));
     if (m) {

@@ -66,5 +66,17 @@ const reg = readFileSync('src/registerServiceWorker.ts', 'utf8');
 ok(!reg.includes('serviceWorker.register('), 'app does not register a caching service worker');
 ok(html.includes('name="cpc-build"'), 'build id meta present (forces refresh of old installs)');
 
+// One canonical origin everywhere (maistro.pro, see SITES_DEPLOY.md)
+{
+  const meta = readFileSync('src/components/DocumentMeta.tsx', 'utf8');
+  const origin = /export const SITE = '([^']+)'/.exec(meta)?.[1] ?? '';
+  ok(origin === 'https://maistro.pro', `canonical origin is https://maistro.pro (${origin})`);
+  for (const f of ['index.html', 'public/sitemap.xml', 'public/robots.txt']) {
+    const src = readFileSync(f, 'utf8');
+    const urls = [...src.matchAll(/https:\/\/[a-z0-9.-]+\.(?:com|pro|app)\//g)].map((m) => m[0]);
+    ok(urls.length > 0 && urls.every((u) => u === `${origin}/`), `${f} uses only ${origin} (${[...new Set(urls)].join(', ')})`);
+  }
+}
+
 console.log(`verify-pwa: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
