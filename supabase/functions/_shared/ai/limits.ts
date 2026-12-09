@@ -17,8 +17,30 @@ export const AI_TIMEOUT_MS = 45_000;
 
 export type UsageCounters = { lastMinute: number; today: number; monthCostMicros: number };
 
-export function checkLimits(plan: Plan, c: UsageCounters): { ok: true } | { ok: false; reason: 'no_subscription' | 'rate_minute' | 'rate_day' | 'budget' } {
-  const l = AI_LIMITS[plan];
+/** plan_quota_state() from migration 20261209120000: limits from app_config.plan_limits (+ packs). null = no quota. */
+export type QuotaState = {
+  plan?: string;
+  ai_requests?: { used: number; limit: number | null };
+  receipt_scans?: { used: number; limit: number | null };
+  ai_budget_micros?: { used: number; limit: number | null };
+};
+
+/** Monthly request quota (owner-configured). kind 'ai' → ai-router modes, 'receipt' → receipt scans. */
+export function checkQuota(kind: 'ai' | 'receipt', q: QuotaState | null | undefined): { ok: true } | { ok: false; reason: 'quota_ai' | 'quota_receipts' } {
+  const entry = kind === 'ai' ? q?.ai_requests : q?.receipt_scans;
+  if (!entry || entry.limit === null || entry.limit === undefined) return { ok: true };
+  if (Number(entry.used) >= Number(entry.limit)) return { ok: false, reason: kind === 'ai' ? 'quota_ai' : 'quota_receipts' };
+  return { ok: true };
+}
+
+export function checkLimits(
+  plan: Plan,
+  c: UsageCounters,
+  /** Owner-configured monthly AI budget per client (app_config.plan_limits.<plan>.ai_budget_usd); default AI_LIMITS. */
+  budgetMicrosOverride?: number | null,
+): { ok: true } | { ok: false; reason: 'no_subscription' | 'rate_minute' | 'rate_day' | 'budget' } {
+  const base = AI_LIMITS[plan];
+  const l = budgetMicrosOverride != null && budgetMicrosOverride >= 0 ? { ...base, monthlyBudgetMicros: budgetMicrosOverride } : base;
   if (l.perDay === 0) return { ok: false, reason: 'no_subscription' };
   if (c.lastMinute >= l.perMinute) return { ok: false, reason: 'rate_minute' };
   if (c.today >= l.perDay) return { ok: false, reason: 'rate_day' };

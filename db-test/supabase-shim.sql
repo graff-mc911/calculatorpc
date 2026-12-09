@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS storage.objects (
   bucket_id text REFERENCES storage.buckets(id),
   name text,
   owner uuid,
+  owner_id text,  -- set by Supabase Storage from the JWT (newer column; `owner` is deprecated)
   metadata jsonb,
   created_at timestamptz DEFAULT now()
 );

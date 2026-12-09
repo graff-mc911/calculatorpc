@@ -96,6 +96,14 @@ ok((await run({})).out.status === 400, 'missing image rejected');
   const out = await handleReceiptRequest({ imageBase64: img }, { provider, plan: 'pro', today, counters: { lastMinute: 0, today: 0, monthCostMicros: 0 }, globalBlocked: true, recordUsage: async () => {} });
   ok(out.status === 429 && !provider.last, 'global AI budget reached → receipts stop too');
 }
+{
+  const provider = new FakeProvider('ok');
+  const c = { lastMinute: 0, today: 0, monthCostMicros: 0 };
+  const out = await handleReceiptRequest({ imageBase64: img }, { provider, plan: 'pro', today, counters: c, quota: { receipt_scans: { used: 50, limit: 50 }, ai_requests: { used: 0, limit: 200 } }, recordUsage: async () => {} });
+  ok(out.status === 429 && 'error' in out.body && out.body.error === 'quota_receipts' && !provider.last, '50 of 50 scans used → 429 quota_receipts');
+  const ok2 = await handleReceiptRequest({ imageBase64: img }, { provider: new FakeProvider('ok'), plan: 'pro', today, counters: c, quota: { receipt_scans: { used: 10, limit: 75 }, ai_requests: { used: 200, limit: 200 } }, recordUsage: async () => {} });
+  ok(ok2.status === 200, 'scan allowed under its quota even when AI requests are used up');
+}
 ok((await run({ imageBase64: 'data:text/html;base64,PGh0bWw+' })).out.status === 400, 'non-image rejected');
 ok((await run({ imageBase64: `data:image/jpeg;base64,${Buffer.alloc(5 * 1024 * 1024).toString('base64')}` })).out.status === 400, 'image > 4 MB rejected');
 {

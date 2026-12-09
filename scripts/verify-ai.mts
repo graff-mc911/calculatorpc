@@ -133,6 +133,24 @@ async function run(input: Record<string, unknown>, behaviour: ConstructorParamet
   ok(out.status === 429 && 'error' in out.body && out.body.error === 'global_budget' && !provider.last && usage.length === 0, 'global budget reached → 429, model not called');
 }
 
+// ---- per-client quotas from app_config.plan_limits (+ packs) ----
+{
+  const run = async (quota: Parameters<typeof handleAiRequest>[1]['quota']) => {
+    const provider = new FakeProvider('ok');
+    const out = await handleAiRequest({ mode: 'calculator', text: 'x' }, { provider, plan: 'pro', counters: pro, quota, recordUsage: async () => {} });
+    return { out, called: Boolean(provider.last) };
+  };
+  const full = await run({ ai_requests: { used: 200, limit: 200 }, receipt_scans: { used: 0, limit: 50 } });
+  ok(full.out.status === 429 && 'error' in full.out.body && full.out.body.error === 'quota_ai' && !full.called, '200 of 200 AI requests used → 429 quota_ai, model not called');
+  ok((await run({ ai_requests: { used: 199, limit: 200 } })).out.status === 200, '199 of 200 → allowed');
+  ok((await run({ ai_requests: { used: 5000, limit: null } })).out.status === 200, 'no quota configured for the plan → allowed');
+  ok((await run({ ai_requests: { used: 0, limit: 200 }, receipt_scans: { used: 50, limit: 50 } })).out.status === 200, 'receipt quota does not block other AI');
+  const budget = await run({ ai_budget_micros: { used: 0, limit: 500_000 } });
+  ok(budget.out.status === 200, 'owner budget above spend → allowed');
+  const over = await handleAiRequest({ mode: 'calculator', text: 'x' }, { provider: new FakeProvider('ok'), plan: 'pro', counters: { ...pro, monthCostMicros: 600_000 }, quota: { ai_budget_micros: { used: 600_000, limit: 500_000 } }, recordUsage: async () => {} });
+  ok(over.status === 429 && 'error' in over.body && over.body.error === 'budget', 'owner-set client budget ($0.50) overrides the built-in $1.50');
+}
+
 // ---- AI Router: cheapest model that fits the task ----
 {
   const IMG = 'data:image/jpeg;base64,' + 'A'.repeat(400);

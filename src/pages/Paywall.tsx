@@ -5,6 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../lib/supabase';
 import { billingErrorKey, canStartCheckout, hasProAccess, planLabelKey } from '../core/billing/access';
 import { useLanguage } from '../contexts/LanguageContext';
+import { fetchMyQuota, isFull, type QuotaEntry } from '../lib/quotaApi';
+import { formatBytes } from '../core/billing/economics';
 
 type Subscription = {
   status: string | null;
@@ -182,6 +184,47 @@ export const Paywall: React.FC = () => {
           </p>
         )}
       </section>
+
+      <UsageSection enabled={Boolean(session)} />
     </div>
   );
 };
+
+function UsageRow({ label, entry, bytes }: { label: string; entry: QuotaEntry; bytes?: boolean }) {
+  const { t } = useLanguage();
+  const fmt = (v: number) => (bytes ? formatBytes(v) : String(v));
+  const pct = entry.limit ? Math.min(100, Math.round((entry.used / entry.limit) * 100)) : 0;
+  const full = isFull(entry);
+  return (
+    <li className="flex flex-col gap-1">
+      <div className="flex justify-between text-[14px]" style={{ color: 'var(--m-text)' }}>
+        <span>{label}</span>
+        <span>
+          {fmt(entry.used)} / {entry.limit === null ? t('payUsageNoLimit') : fmt(entry.limit)}
+        </span>
+      </div>
+      {entry.limit !== null && (
+        <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--m-line)' }}>
+          <div className="h-full" style={{ width: `${pct}%`, background: full ? 'var(--m-danger)' : 'var(--m-accent)' }} />
+        </div>
+      )}
+      {full && !bytes && <span className="text-[12px]" style={{ color: 'var(--m-danger)' }}>{t('payUsageFull')}</span>}
+    </li>
+  );
+}
+
+function UsageSection({ enabled }: { enabled: boolean }) {
+  const { t } = useLanguage();
+  const { data } = useQuery({ queryKey: ['my-quota'], queryFn: fetchMyQuota, enabled, retry: false });
+  if (!data) return null;
+  return (
+    <section className="rounded-2xl p-5" style={{ background: 'var(--m-card)', border: '1px solid var(--m-line)' }} aria-label={t('payUsageTitle')} data-testid="usage">
+      <b className="block mb-3 text-[15px]" style={{ color: 'var(--m-text)' }}>{t('payUsageTitle')}</b>
+      <ul className="flex flex-col gap-3">
+        <UsageRow label={t('payUsageAi')} entry={data.ai_requests} />
+        <UsageRow label={t('payUsageScans')} entry={data.receipt_scans} />
+        <UsageRow label={t('payUsageStorage')} entry={data.storage_bytes} bytes />
+      </ul>
+    </section>
+  );
+}

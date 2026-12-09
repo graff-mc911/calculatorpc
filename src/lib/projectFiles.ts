@@ -1,3 +1,4 @@
+import { explainUploadError } from './quotaApi';
 import { supabase } from './supabase';
 
 export const PROJECT_FILES_BUCKET = 'project-files';
@@ -75,7 +76,7 @@ export async function uploadProjectFile(input: {
   const up = await supabase.storage.from(PROJECT_FILES_BUCKET).upload(path, input.blob, { contentType: input.blob.type, upsert: false });
   if (up.error) {
     if (isMissing(up.error as { message?: string })) throw new StorageNotReadyError();
-    throw up.error;
+    throw (await explainUploadError(up.error as { message?: string; statusCode?: string })) ?? up.error;
   }
   const { data, error } = await supabase
     .from('project_files')

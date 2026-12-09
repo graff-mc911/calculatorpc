@@ -1,6 +1,6 @@
 // Core of ai-router without Deno APIs: testable with a fake provider and fake usage store.
 import { AI_RESULT_JSON_SCHEMA, AI_MODES, validateAiResult, type AiMode, type AiResult } from './schema.ts';
-import { AI_TIMEOUT_MS, MAX_IMAGES, MAX_TEXT_CHARS, checkImageDataUrl, checkLimits, type Plan, type UsageCounters } from './limits.ts';
+import { AI_TIMEOUT_MS, MAX_IMAGES, MAX_TEXT_CHARS, checkImageDataUrl, checkLimits, checkQuota, type Plan, type QuotaState, type UsageCounters } from './limits.ts';
 import { costMicros } from './pricing.ts';
 import { chooseTier, DEFAULT_MODELS, TIER_MAX_OUTPUT_TOKENS, type Tier } from './models.ts';
 import { redactPII } from './privacy.ts';
@@ -36,6 +36,8 @@ export type RouterDeps = {
   models?: Record<Tier, string>;
   /** Owner-wide AI budget (app_config.budget): when blocked, no model is called for anyone. */
   globalBlocked?: boolean;
+  /** Per-client monthly quotas from app_config.plan_limits (+ packs); absent → only the built-in limits. */
+  quota?: QuotaState | null;
   now?: () => number;
 };
 
@@ -62,8 +64,10 @@ export async function handleAiRequest(input: RouterInput, deps: RouterDeps): Pro
   const units = input.units === 'imperial' ? 'imperial' : 'metric';
 
   // ---- limits ----
-  const lim = checkLimits(deps.plan, deps.counters);
+  const lim = checkLimits(deps.plan, deps.counters, deps.quota?.ai_budget_micros?.limit);
   if (!lim.ok) return { status: lim.reason === 'no_subscription' ? 402 : 429, body: { error: lim.reason } };
+  const quota = checkQuota('ai', deps.quota);
+  if (!quota.ok) return { status: 429, body: { error: quota.reason } };
   if (deps.globalBlocked) return { status: 429, body: { error: 'global_budget' } };
 
   // ---- call model ----

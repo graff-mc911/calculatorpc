@@ -46,10 +46,14 @@ Deno.serve(async (req) => {
   const { data: gb, error: gbErr } = await admin.rpc("ai_global_budget_state");
   if (gbErr) console.error("ai_global_budget_state failed", gbErr.code);
   const globalBlocked = Boolean((Array.isArray(gb) ? gb[0] : gb)?.blocked);
+  // Per-client quotas (app_config.plan_limits + packs). Missing function → built-in limits only.
+  const { data: quota, error: qErr } = await admin.rpc("plan_quota_state", { p_user: user.id });
+  if (qErr) console.error("plan_quota_state failed", qErr.code);
   const out = await handleReceiptRequest(body, {
     provider: new OpenAiProvider(apiKey, models.economy),
     models,
     globalBlocked,
+    quota: qErr ? null : quota,
     plan: planFromSubscription(sub?.status, sub?.trial_end ?? null),
     counters: {
       lastMinute: Number(c?.last_minute ?? 0),

@@ -1,5 +1,5 @@
 // recognize-receipt core without Deno APIs: same limits, usage accounting and provider as ai-router.
-import { AI_TIMEOUT_MS, checkImageDataUrl, checkLimits, type Plan, type UsageCounters } from '../ai/limits.ts';
+import { AI_TIMEOUT_MS, checkImageDataUrl, checkLimits, checkQuota, type Plan, type QuotaState, type UsageCounters } from '../ai/limits.ts';
 import { costMicros } from '../ai/pricing.ts';
 import { AiProviderError, type AiProvider } from '../ai/provider.ts';
 import type { UsageRecord } from '../ai/router.ts';
@@ -16,6 +16,8 @@ export type ReceiptDeps = {
   models?: Record<Tier, string>;
   /** Owner-wide AI budget (app_config.budget): when blocked, no model is called for anyone. */
   globalBlocked?: boolean;
+  /** Per-client monthly quotas from app_config.plan_limits (+ packs); absent → only the built-in limits. */
+  quota?: QuotaState | null;
   now?: () => number;
 };
 
@@ -33,8 +35,10 @@ export async function handleReceiptRequest(input: Record<string, unknown>, deps:
   const img = checkImageDataUrl(dataUrl);
   if (!img.ok) return { status: 400, body: { error: img.error } };
 
-  const lim = checkLimits(deps.plan, deps.counters);
+  const lim = checkLimits(deps.plan, deps.counters, deps.quota?.ai_budget_micros?.limit);
   if (!lim.ok) return { status: lim.reason === 'no_subscription' ? 402 : 429, body: { error: lim.reason } };
+  const quota = checkQuota('receipt', deps.quota);
+  if (!quota.ok) return { status: 429, body: { error: quota.reason } };
   if (deps.globalBlocked) return { status: 429, body: { error: 'global_budget' } };
 
   const model = (deps.models ?? DEFAULT_MODELS).vision;
