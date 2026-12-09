@@ -34,6 +34,8 @@ export type RouterDeps = {
   recordUsage: (u: UsageRecord) => Promise<void>;
   /** Model per tier (secrets AI_MODEL_*); defaults in models.ts. */
   models?: Record<Tier, string>;
+  /** Owner-wide AI budget (app_config.budget): when blocked, no model is called for anyone. */
+  globalBlocked?: boolean;
   now?: () => number;
 };
 
@@ -62,6 +64,7 @@ export async function handleAiRequest(input: RouterInput, deps: RouterDeps): Pro
   // ---- limits ----
   const lim = checkLimits(deps.plan, deps.counters);
   if (!lim.ok) return { status: lim.reason === 'no_subscription' ? 402 : 429, body: { error: lim.reason } };
+  if (deps.globalBlocked) return { status: 429, body: { error: 'global_budget' } };
 
   // ---- call model ----
   const safeText = redactPII(text);

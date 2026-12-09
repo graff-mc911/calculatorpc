@@ -91,6 +91,11 @@ async function run(input: Record<string, unknown>, behaviour: 'ok' | 'timeout' |
 }
 ok((await run({ imageUrl: 'http://169.254.169.254/latest' })).out.status === 400, 'imageUrl rejected (no server-side fetch of arbitrary URLs)');
 ok((await run({})).out.status === 400, 'missing image rejected');
+{
+  const provider = new FakeProvider('ok');
+  const out = await handleReceiptRequest({ imageBase64: img }, { provider, plan: 'pro', today, counters: { lastMinute: 0, today: 0, monthCostMicros: 0 }, globalBlocked: true, recordUsage: async () => {} });
+  ok(out.status === 429 && !provider.last, 'global AI budget reached → receipts stop too');
+}
 ok((await run({ imageBase64: 'data:text/html;base64,PGh0bWw+' })).out.status === 400, 'non-image rejected');
 ok((await run({ imageBase64: `data:image/jpeg;base64,${Buffer.alloc(5 * 1024 * 1024).toString('base64')}` })).out.status === 400, 'image > 4 MB rejected');
 {

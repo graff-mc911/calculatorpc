@@ -125,6 +125,14 @@ async function run(input: Record<string, unknown>, behaviour: ConstructorParamet
   catch (e) { ok(e instanceof AiProviderError && e.code === 'timeout', 'timeout enforced'); }
 }
 
+// ---- owner-wide AI budget: server-side stop ----
+{
+  const provider = new FakeProvider('ok');
+  const usage: UsageRecord[] = [];
+  const out = await handleAiRequest({ mode: 'calculator', text: 'x' }, { provider, plan: 'pro', counters: pro, globalBlocked: true, recordUsage: async (u) => void usage.push(u) });
+  ok(out.status === 429 && 'error' in out.body && out.body.error === 'global_budget' && !provider.last && usage.length === 0, 'global budget reached → 429, model not called');
+}
+
 // ---- AI Router: cheapest model that fits the task ----
 {
   const IMG = 'data:image/jpeg;base64,' + 'A'.repeat(400);

@@ -14,6 +14,8 @@ export type ReceiptDeps = {
   today: string;
   /** Receipts always use the vision tier. */
   models?: Record<Tier, string>;
+  /** Owner-wide AI budget (app_config.budget): when blocked, no model is called for anyone. */
+  globalBlocked?: boolean;
   now?: () => number;
 };
 
@@ -33,6 +35,7 @@ export async function handleReceiptRequest(input: Record<string, unknown>, deps:
 
   const lim = checkLimits(deps.plan, deps.counters);
   if (!lim.ok) return { status: lim.reason === 'no_subscription' ? 402 : 429, body: { error: lim.reason } };
+  if (deps.globalBlocked) return { status: 429, body: { error: 'global_budget' } };
 
   const model = (deps.models ?? DEFAULT_MODELS).vision;
   const started = now();

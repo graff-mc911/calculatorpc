@@ -39,9 +39,15 @@ Deno.serve(async (req) => {
   const c = Array.isArray(counters) ? counters[0] : counters;
 
   const models = modelsFromEnv((name) => Deno.env.get(name));
+  // Owner-wide AI budget (app_config.budget); also records 50/75/90/100 % alerts. Fail closed only on
+  // a real "blocked" answer: if the function is missing (migration not applied yet) AI keeps working.
+  const { data: gb, error: gbErr } = await admin.rpc("ai_global_budget_state");
+  if (gbErr) console.error("ai_global_budget_state failed", gbErr.code);
+  const globalBlocked = Boolean((Array.isArray(gb) ? gb[0] : gb)?.blocked);
   const out = await handleAiRequest(body, {
     provider: new OpenAiProvider(apiKey, models.economy),
     models,
+    globalBlocked,
     plan: planFromSubscription(sub?.status, sub?.trial_end ?? null),
     counters: {
       lastMinute: Number(c?.last_minute ?? 0),
