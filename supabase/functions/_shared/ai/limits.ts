@@ -3,8 +3,9 @@
 export type Plan = 'pro' | 'trial' | 'none';
 
 export const AI_LIMITS: Record<Plan, { perMinute: number; perDay: number; monthlyBudgetMicros: number }> = {
-  // 10 €/month plan: cap AI cost per user at ~$2/month so the subscription stays profitable.
-  pro: { perMinute: 6, perDay: 150, monthlyBudgetMicros: 2_000_000 },
+  // 10 €/month plan: hard cap of $1.50 AI cost per user per month (ТЗ target ≤ 1.50 €; $1 ≤ €1 while
+  // the euro trades above the dollar). Standard use is modelled at ~$0.8 in scripts/verify-ai-costs.mts.
+  pro: { perMinute: 6, perDay: 150, monthlyBudgetMicros: 1_500_000 },
   trial: { perMinute: 4, perDay: 30, monthlyBudgetMicros: 300_000 },
   none: { perMinute: 0, perDay: 0, monthlyBudgetMicros: 0 },
 };

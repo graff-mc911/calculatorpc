@@ -50,6 +50,9 @@ export async function askAi(body: AiRequestBody): Promise<AiResult> {
 }
 
 /** Downscale a photo in the browser before upload (keeps requests small and cheap). */
+/** Photos sent to AI are downscaled to this side (fewer image tokens); originals are stored untouched. */
+export const AI_IMAGE_MAX_SIDE = 1024;
+
 export async function fileToDataUrl(file: File, maxSide = 1600, quality = 0.82): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));

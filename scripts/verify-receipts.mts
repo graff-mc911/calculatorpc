@@ -1,4 +1,5 @@
 import { normalizeDate, normalizeReceipt, parseAmount, toLegacyPayload } from '../supabase/functions/_shared/receipt/receipt.ts';
+import { DEFAULT_MODELS } from '../supabase/functions/_shared/ai/models.ts';
 import { handleReceiptRequest } from '../supabase/functions/_shared/receipt/handler.ts';
 import { AiProviderError, type AiProvider, type AiRequest } from '../supabase/functions/_shared/ai/provider.ts';
 import type { UsageRecord } from '../supabase/functions/_shared/ai/router.ts';
@@ -81,6 +82,7 @@ async function run(input: Record<string, unknown>, behaviour: 'ok' | 'timeout' |
   ok(usage.length === 1 && usage[0].mode === 'receipt' && usage[0].status === 'ok' && usage[0].cost_micros > 0, 'usage recorded with cost');
   ok(provider.last?.imageDetail === 'high' && provider.last.schemaName === 'maistro_receipt', 'high-detail image + receipt schema');
   ok(!JSON.stringify(usage).includes('base64'), 'usage has no image data');
+  ok(provider.last?.model === DEFAULT_MODELS.vision && usage[0].tier === 'vision', 'receipts use the vision model tier');
 }
 {
   const raw = Buffer.alloc(3000, 1).toString('base64');

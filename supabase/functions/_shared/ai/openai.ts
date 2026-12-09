@@ -13,7 +13,7 @@ export class OpenAiProvider implements AiProvider {
         signal: ctrl.signal,
         headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: this.model,
+          model: req.model ?? this.model,
           max_completion_tokens: req.maxOutputTokens,
           response_format: {
             type: 'json_schema',
@@ -46,7 +46,7 @@ export class OpenAiProvider implements AiProvider {
       }
       return {
         json,
-        model: String(data?.model ?? this.model),
+        model: String(data?.model ?? req.model ?? this.model),
         inputTokens: Number(data?.usage?.prompt_tokens ?? 0),
         outputTokens: Number(data?.usage?.completion_tokens ?? 0),
       };

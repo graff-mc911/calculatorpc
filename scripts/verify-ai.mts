@@ -1,6 +1,7 @@
 import { validateAiResult } from '../supabase/functions/_shared/ai/schema.ts';
 import { checkLimits, checkImageDataUrl, planFromSubscription } from '../supabase/functions/_shared/ai/limits.ts';
-import { costMicros } from '../supabase/functions/_shared/ai/pricing.ts';
+import { costMicros, MODEL_PRICES_USD_PER_M } from '../supabase/functions/_shared/ai/pricing.ts';
+import { chooseTier, DEFAULT_MODELS, modelsFromEnv, TIER_MAX_OUTPUT_TOKENS } from '../supabase/functions/_shared/ai/models.ts';
 import { redactPII } from '../supabase/functions/_shared/ai/privacy.ts';
 import { handleAiRequest, type UsageRecord } from '../supabase/functions/_shared/ai/router.ts';
 import { AiProviderError, type AiProvider, type AiRequest } from '../supabase/functions/_shared/ai/provider.ts';
@@ -43,7 +44,8 @@ ok(planFromSubscription('trialing', '2999-01-01T00:00:00Z') === 'trial', 'runnin
 ok(planFromSubscription('trialing', '2020-01-01T00:00:00Z') === 'none', 'expired app trial (status never flipped) → no AI');
 ok(planFromSubscription('trialing', null) === 'none', 'trialing without end date → no AI');
 ok(costMicros('gpt-5-mini', 1_000_000, 0) === 250_000, 'gpt-5-mini input price');
-ok(costMicros('unknown-model', 1000, 1000) === 14_000, 'unknown model priced high');
+ok(Object.entries(MODEL_PRICES_USD_PER_M).every(([m]) => costMicros('unknown-model', 1000, 1000) >= costMicros(m, 1000, 1000)), 'unknown model priced at the most expensive known rate');
+ok(costMicros('gpt-6-luna-2026-10-01', 1_000_000, 0) === 50_000, 'dated snapshot priced as its base model');
 ok(checkImageDataUrl('data:image/png;base64,AAAA').ok, 'png data url ok');
 ok(!checkImageDataUrl('data:text/html;base64,AAAA').ok, 'non-image mime rejected');
 ok(!checkImageDataUrl('https://evil.example/x.png').ok, 'remote URL rejected (no SSRF)');
@@ -60,9 +62,10 @@ class FakeProvider implements AiProvider {
   async complete(req: AiRequest) {
     this.last = req;
     if (this.behaviour === 'timeout') throw new AiProviderError('timeout', 't');
-    if (this.behaviour === 'bad') return { json: { nope: 1 }, model: this.model, inputTokens: 10, outputTokens: 5 };
+    const model = req.model ?? this.model; // like OpenAI: the response names the model that ran
+    if (this.behaviour === 'bad') return { json: { nope: 1 }, model, inputTokens: 10, outputTokens: 5 };
     const json = { ...base, mode: this.behaviour === 'wrongmode' ? 'consult' : 'calculator', missing: [{ key: 'thickness', question: 'Яка товщина?' }] };
-    return { json, model: this.model, inputTokens: 1000, outputTokens: 200 };
+    return { json, model, inputTokens: 1000, outputTokens: 200 };
   }
 }
 const pro = { lastMinute: 0, today: 0, monthCostMicros: 0 };
@@ -85,7 +88,7 @@ async function run(input: Record<string, unknown>, behaviour: ConstructorParamet
   ok(r.out.status === 429, 'rate limited → 429');
   r = await run({ text: 'Стяжка 20 м2, клієнт ivan@mail.com', mode: 'calculator' });
   ok(r.out.status === 200, 'ok path → 200');
-  ok(r.usage.length === 1 && r.usage[0].status === 'ok' && r.usage[0].cost_micros === costMicros('gpt-5-mini', 1000, 200), 'usage recorded with cost');
+  ok(r.usage.length === 1 && r.usage[0].status === 'ok' && r.usage[0].cost_micros === costMicros(DEFAULT_MODELS.economy, 1000, 200), 'usage recorded with cost');
   const sent = r.provider.last?.messages.map((m) => m.text).join('\n') || '';
   ok(!sent.includes('ivan@mail.com'), 'email not sent to provider');
   ok((r.provider.last?.jsonSchema as { additionalProperties?: boolean }).additionalProperties === false, 'strict JSON schema passed to provider');
@@ -120,6 +123,33 @@ async function run(input: Record<string, unknown>, behaviour: ConstructorParamet
   const slow = new OpenAiProvider('k', 'm', ((_u: string, init: RequestInit) => new Promise((_r, rej) => init.signal?.addEventListener('abort', () => rej(Object.assign(new Error('a'), { name: 'AbortError' }))))) as unknown as typeof fetch);
   try { await slow.complete({ messages: [], jsonSchema: {}, schemaName: 'n', maxOutputTokens: 1, timeoutMs: 50 }); ok(false, 'timeout should throw'); }
   catch (e) { ok(e instanceof AiProviderError && e.code === 'timeout', 'timeout enforced'); }
+}
+
+// ---- AI Router: cheapest model that fits the task ----
+{
+  const IMG = 'data:image/jpeg;base64,' + 'A'.repeat(400);
+  ok(chooseTier({ mode: 'calculator', textLength: 40, imageCount: 0 }).tier === 'economy', 'simple text → economy');
+  ok(chooseTier({ mode: null, textLength: 1500, imageCount: 0 }).tier === 'economy', 'long text without a professional mode → economy');
+  ok(chooseTier({ mode: 'photo', textLength: 0, imageCount: 2 }).tier === 'vision', 'photos → vision');
+  ok(chooseTier({ mode: 'estimate', textLength: 500, imageCount: 0 }).tier === 'pro', 'long estimate → pro');
+  ok(chooseTier({ mode: 'estimate', textLength: 120, imageCount: 0 }).tier === 'economy', 'short estimate → economy');
+  ok(chooseTier({ mode: 'consult', textLength: 600, imageCount: 1 }).tier === 'vision', 'images win over length (vision handles both)');
+
+  const simple = await run({ mode: 'calculator', text: 'стяжка 20 м2' });
+  ok(simple.provider.last?.model === DEFAULT_MODELS.economy && simple.usage[0].tier === 'economy' && simple.usage[0].model === DEFAULT_MODELS.economy, 'router sends simple task to economy model and records the tier');
+  ok(simple.provider.last?.maxOutputTokens === TIER_MAX_OUTPUT_TOKENS.economy, 'economy output cap applied');
+  ok(simple.usage[0].cost_micros === costMicros(DEFAULT_MODELS.economy, 1000, 200), 'cost priced by the model that ran');
+  const photo = await run({ mode: 'photo', text: 'що тут?', images: [IMG] });
+  ok(photo.provider.last?.model === DEFAULT_MODELS.vision && photo.usage[0].tier === 'vision', 'photo → vision model');
+  const long = await run({ mode: 'estimate', text: 'Кошторис на ремонт квартири: '.padEnd(450, 'x') });
+  ok(long.provider.last?.model === DEFAULT_MODELS.pro && long.provider.last?.maxOutputTokens === TIER_MAX_OUTPUT_TOKENS.pro, 'long estimate → pro model with larger cap');
+
+  const env = modelsFromEnv((k) => ({ AI_MODEL_ECONOMY: 'gpt-6-luna-2026-10-01', AI_MODEL_VISION: 'bad model; drop', AI_MODEL_PRO: '' } as Record<string, string>)[k]);
+  ok(env.economy === 'gpt-6-luna-2026-10-01' && env.vision === DEFAULT_MODELS.vision && env.pro === DEFAULT_MODELS.pro, 'secrets override models; invalid/empty values fall back');
+  ok(Object.values(DEFAULT_MODELS).every((m) => !/^gpt-(5|4)/.test(m) && m in MODEL_PRICES_USD_PER_M), 'defaults are current, priced models (gpt-5*/gpt-4* are being shut down)');
+  const priceOut = (m: string) => MODEL_PRICES_USD_PER_M[m].output;
+  ok(priceOut(DEFAULT_MODELS.economy) < priceOut(DEFAULT_MODELS.vision) && priceOut(DEFAULT_MODELS.vision) < priceOut(DEFAULT_MODELS.pro), 'tiers ordered by price');
+  ok(!Object.values(DEFAULT_MODELS).some((m) => m.includes('astra')), 'flagship model never used by default');
 }
 
 if (failed) {

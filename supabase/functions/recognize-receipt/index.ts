@@ -1,7 +1,8 @@
-// Receipt recognition. Secrets: OPENAI_API_KEY, AI_MODEL (default gpt-5-mini).
+// Receipt recognition. Secrets: OPENAI_API_KEY, AI_MODEL_ECONOMY / AI_MODEL_VISION / AI_MODEL_PRO (defaults in _shared/ai/models.ts).
 // Same auth, CORS allow-list, subscription limits and usage accounting as ai-router.
 import { createClient } from "npm:@supabase/supabase-js@2.100.0";
 import { corsHeaders, json } from "../_shared/cors.ts";
+import { modelsFromEnv } from "../_shared/ai/models.ts";
 import { OpenAiProvider } from "../_shared/ai/openai.ts";
 import { planFromSubscription } from "../_shared/ai/limits.ts";
 import { handleReceiptRequest } from "../_shared/receipt/handler.ts";
@@ -39,8 +40,10 @@ Deno.serve(async (req) => {
   }
   const c = Array.isArray(counters) ? counters[0] : counters;
 
+  const models = modelsFromEnv((name) => Deno.env.get(name));
   const out = await handleReceiptRequest(body, {
-    provider: new OpenAiProvider(apiKey, Deno.env.get("AI_MODEL") || "gpt-5-mini"),
+    provider: new OpenAiProvider(apiKey, models.economy),
+    models,
     plan: planFromSubscription(sub?.status, sub?.trial_end ?? null),
     counters: {
       lastMinute: Number(c?.last_minute ?? 0),

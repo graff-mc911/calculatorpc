@@ -1,17 +1,33 @@
-// USD per 1M tokens (standard tier). Source: developers.openai.com/api/docs/pricing, checked 2026-12-08.
-// Update when changing AI_MODEL. Unknown models are priced with the most expensive known rate (safe side).
+// USD per 1M tokens (standard tier). Source: developers.openai.com/api/docs/pricing, checked 2026-12-09.
+// Unknown models are priced at the most expensive known rate (safe side for budgets).
 export const MODEL_PRICES_USD_PER_M: Record<string, { input: number; output: number }> = {
+  'gpt-6-luna': { input: 0.05, output: 0.25 },
+  'gpt-6.1-terra': { input: 0.5, output: 2.5 },
+  'gpt-6.1-sol': { input: 2.0, output: 10.0 },
+  'gpt-6.2-sol': { input: 2.0, output: 10.0 },
+  'gpt-6.2-astra': { input: 8.0, output: 40.0 },
+  'gpt-6-astra': { input: 10.0, output: 50.0 },
+  // deprecated, kept so older ai_usage rows and a not-yet-updated secret are still priced
   'gpt-5-nano': { input: 0.05, output: 0.4 },
   'gpt-4o-mini': { input: 0.15, output: 0.6 },
   'gpt-5-mini': { input: 0.25, output: 2.0 },
   'gpt-4.1-mini': { input: 0.4, output: 1.6 },
-  'gpt-5.4-mini': { input: 0.75, output: 4.5 },
 };
 
-const FALLBACK = { input: 2.0, output: 12.0 };
+const FALLBACK = Object.values(MODEL_PRICES_USD_PER_M).reduce(
+  (m, p) => ({ input: Math.max(m.input, p.input), output: Math.max(m.output, p.output) }),
+  { input: 0, output: 0 },
+);
+
+/** Price for a model id; dated snapshots ("gpt-6-luna-2026-10-01") use their base model. */
+export function priceOf(model: string): { input: number; output: number } {
+  if (MODEL_PRICES_USD_PER_M[model]) return MODEL_PRICES_USD_PER_M[model];
+  const base = model.replace(/-\d{4}-\d{2}-\d{2}$/, '');
+  return MODEL_PRICES_USD_PER_M[base] ?? FALLBACK;
+}
 
 /** Cost in micro-dollars (integer) — avoids float drift when summing per user. */
 export function costMicros(model: string, inputTokens: number, outputTokens: number): number {
-  const p = MODEL_PRICES_USD_PER_M[model] ?? FALLBACK;
+  const p = priceOf(model);
   return Math.ceil(inputTokens * p.input + outputTokens * p.output);
 }

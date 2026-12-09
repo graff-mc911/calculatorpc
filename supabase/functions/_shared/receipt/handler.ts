@@ -3,6 +3,7 @@ import { AI_TIMEOUT_MS, checkImageDataUrl, checkLimits, type Plan, type UsageCou
 import { costMicros } from '../ai/pricing.ts';
 import { AiProviderError, type AiProvider } from '../ai/provider.ts';
 import type { UsageRecord } from '../ai/router.ts';
+import { DEFAULT_MODELS, TIER_MAX_OUTPUT_TOKENS, type Tier } from '../ai/models.ts';
 import { RECEIPT_JSON_SCHEMA, normalizeReceipt, receiptPrompt, toLegacyPayload } from './receipt.ts';
 
 export type ReceiptDeps = {
@@ -11,6 +12,8 @@ export type ReceiptDeps = {
   counters: UsageCounters;
   recordUsage: (u: UsageRecord) => Promise<void>;
   today: string;
+  /** Receipts always use the vision tier. */
+  models?: Record<Tier, string>;
   now?: () => number;
 };
 
@@ -31,10 +34,12 @@ export async function handleReceiptRequest(input: Record<string, unknown>, deps:
   const lim = checkLimits(deps.plan, deps.counters);
   if (!lim.ok) return { status: lim.reason === 'no_subscription' ? 402 : 429, body: { error: lim.reason } };
 
+  const model = (deps.models ?? DEFAULT_MODELS).vision;
   const started = now();
   let usage: UsageRecord = {
     mode: 'receipt',
-    model: deps.provider.model,
+    model,
+    tier: 'vision',
     input_tokens: 0,
     output_tokens: 0,
     cost_micros: 0,
@@ -44,9 +49,10 @@ export async function handleReceiptRequest(input: Record<string, unknown>, deps:
   };
   try {
     const res = await deps.provider.complete({
+      model,
       schemaName: 'maistro_receipt',
       jsonSchema: RECEIPT_JSON_SCHEMA as unknown as Record<string, unknown>,
-      maxOutputTokens: 1500,
+      maxOutputTokens: TIER_MAX_OUTPUT_TOKENS.vision,
       timeoutMs: AI_TIMEOUT_MS,
       imageDetail: 'high',
       messages: [
@@ -59,7 +65,7 @@ export async function handleReceiptRequest(input: Record<string, unknown>, deps:
       model: res.model,
       input_tokens: res.inputTokens,
       output_tokens: res.outputTokens,
-      cost_micros: costMicros(deps.provider.model, res.inputTokens, res.outputTokens),
+      cost_micros: costMicros(res.model || model, res.inputTokens, res.outputTokens),
       latency_ms: now() - started,
     };
     const n = normalizeReceipt(res.json, deps.today);
