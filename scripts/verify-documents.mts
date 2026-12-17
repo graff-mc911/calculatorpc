@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { buildXlsx, columnName, safeSheetName } from '../src/core/export/xlsx.ts';
-import { asciiFileName } from '../src/core/export/csv.ts';
+import { asciiFileName, projectPdfFileName } from '../src/core/export/csv.ts';
 import { actLines, actNumber } from '../src/core/projects/act.ts';
 import { reportTables } from '../src/core/finance/report.ts';
 import { buildLedger, periodOf, summarize } from '../src/core/finance/ledger.ts';
@@ -28,6 +28,10 @@ ok(ws.A3.v === '=CMD()' && ws.A3.t === 's' && !ws.A3.f, 'formula-looking text st
 ok(ws.B5.v === 0 && !ws.A4, 'zero kept, empty cells skipped');
 
 ok(asciiFileName('Квартира, вул. Шевченка, 12') === 'kvartyra-vul.-shevchenka-12', 'Ukrainian name transliterated for downloads');
+// regression 2026-12-17: Cyrillic object names produced "estimate-_.pdf"
+ok(projectPdfFileName('Тестова кухня, синтетичний об’єкт') === 'estimate-testova-kukhnia-syntetychnyi-ob-iekt.pdf', `estimate PDF name transliterated (${projectPdfFileName('Тестова кухня, синтетичний об’єкт')})`);
+ok(projectPdfFileName('Квартира', 'internal') === 'cost-kvartyra.pdf', 'internal cost report PDF name');
+ok(projectPdfFileName('!!!') === 'estimate-object.pdf', 'fallback when nothing is left of the name');
 ok(asciiFileName('Señor Café') === 'senor-cafe' && asciiFileName('***') === 'file', 'accents stripped, empty → fallback');
 
 // act

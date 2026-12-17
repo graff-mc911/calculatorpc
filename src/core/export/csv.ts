@@ -69,3 +69,9 @@ export function asciiFileName(name: string, fallback = 'file'): string {
     .slice(0, 80);
   return out || fallback;
 }
+
+/** Download name of an object estimate PDF: "estimate-<ascii name>.pdf" / "cost-<ascii name>.pdf". */
+export function projectPdfFileName(projectName: string, mode: 'client' | 'internal' = 'client'): string {
+  const prefix = mode === 'internal' ? 'cost' : 'estimate';
+  return `${prefix}-${asciiFileName(projectName, 'object').slice(0, 40).replace(/[-.]+$/, '')}.pdf`;
+}

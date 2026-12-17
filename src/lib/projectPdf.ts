@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ensurePdfUnicodeFont } from './pdfUnicodeFont';
+import { projectPdfFileName } from '../core/export/csv';
 import { shareOrDownloadPdf } from './shareInvoice';
 import { formatCurrency, formatMoneyInput } from './moneyMask';
 import { computeProjectMetrics, lineTotal } from './projectMetrics';
@@ -382,8 +383,8 @@ export async function shareProjectEstimatePdf(options: {
   const mode = options.mode || 'client';
   const doc = await generateProjectEstimatePdf({ ...options, mode });
   const blob = doc.output('blob');
-  const prefix = mode === 'internal' ? 'cost' : 'estimate';
-  const fileName = `${prefix}-${options.project.name.replace(/[^\w\-]+/g, '_').slice(0, 40)}.pdf`;
+  // ASCII name: the old \w-only filter turned every Cyrillic object name into "estimate-_.pdf".
+  const fileName = projectPdfFileName(options.project.name, mode);
   const title =
     mode === 'internal'
       ? options.labels.internalTitle || options.labels.estimateTitle

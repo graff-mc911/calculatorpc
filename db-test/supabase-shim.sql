@@ -8,6 +8,9 @@ DO $$ BEGIN
   CREATE ROLE service_role NOLOGIN BYPASSRLS; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN
   CREATE ROLE supabase_realtime_admin NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+-- Supabase Auth (GoTrue) writes auth.users as this role; it has no rights on public tables.
+DO $$ BEGIN
+  CREATE ROLE supabase_auth_admin NOLOGIN NOINHERIT; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE SCHEMA IF NOT EXISTS extensions;
@@ -22,6 +25,8 @@ CREATE TABLE IF NOT EXISTS auth.users (
   created_at timestamptz DEFAULT now(),
   last_sign_in_at timestamptz
 );
+GRANT USAGE ON SCHEMA auth TO supabase_auth_admin;
+GRANT ALL ON auth.users TO supabase_auth_admin;
 
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
